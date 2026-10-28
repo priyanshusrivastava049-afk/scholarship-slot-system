@@ -1,5 +1,12 @@
 import { useState } from "react";
 import "./App.css";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import AdminLogin from "./admin/AdminLogin.tsx";
+import AdminDashboard from "./admin/AdminDashboard.tsx";
+import AdminLayout from "./admin/AdminLayout";
+import AdminVenues from "./admin/AdminVenues";
+import AdminFaculty from "./admin/AdminFaculty";
+
 
 type Booking = {
   id: number;
@@ -134,7 +141,7 @@ function formatTime(dateString: string) {
   }).format(new Date(dateString));
 }
 
-function App() {
+function StudentApp() {
   const [studentId, setStudentId] = useState("1");
   const [booking, setBooking] = useState<Booking | null>(null);
   const [loading, setLoading] = useState(false);
@@ -408,4 +415,44 @@ function App() {
   );
 }
 
-export default App;
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        {/* Existing student portal */}
+        <Route path="/" element={<StudentApp />} />
+
+        {/* Admin sign-in */}
+        <Route path="/admin/login" element={<AdminLogin />} />
+
+        {/* Shared admin layout and sidebar */}
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<AdminDashboard />} />
+
+          <Route
+            path="dashboard"
+            element={<Navigate to="/admin" replace />}
+          />
+
+          <Route path="venues" element={<AdminVenues />} />
+
+          <Route path="faculty" element={<AdminFaculty />} />
+
+          <Route
+            path="schedules"
+            element={<div className="admin-page"><h1>Schedule management</h1><p>This module is coming next.</p></div>}
+          />
+
+          <Route
+            path="bookings"
+            element={<div className="admin-page"><h1>Booking management</h1><p>This module is coming next.</p></div>}
+          />
+        </Route>
+
+        {/* Unknown routes return to the student portal */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}

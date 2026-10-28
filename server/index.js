@@ -6,6 +6,7 @@ import cookieParser from "cookie-parser";
 import { requireAdmin } from "./middleware/requireAdmin.js";
 import adminAuthRoutes from "./routes/adminAuth.js";
 import adminVenueRoutes from "./routes/adminVenues.js";
+import adminFacultyRoutes from "./routes/adminFaculty.js";
 
 const app = express();
 const PORT = 5000;
@@ -459,7 +460,7 @@ app.get("/api/bookings/student/:studentId", async (req, res) => {
 
 app.use("/api/admin", adminAuthRoutes);
 app.use("/api/admin/venues", adminVenueRoutes);
-
+app.use("/api/admin/faculty", adminFacultyRoutes);
 // Start the backend server.
 app.listen(PORT, () => {
   console.log(`Server running at http://localhost:${PORT}`);
