@@ -6,8 +6,8 @@ import AdminDashboard from "./admin/AdminDashboard.tsx";
 import AdminLayout from "./admin/AdminLayout";
 import AdminVenues from "./admin/AdminVenues";
 import AdminFaculty from "./admin/AdminFaculty";
-
-
+import AdminSchedules from "./admin/AdminSchedules";
+import AdminBookings from "./admin/AdminBookings";
 type Booking = {
   id: number;
   bookingCode: string;
@@ -142,7 +142,7 @@ function formatTime(dateString: string) {
 }
 
 function StudentApp() {
-  const [studentId, setStudentId] = useState("1");
+  const [admissionNo, setAdmissionNo] = useState("");
   const [booking, setBooking] = useState<Booking | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -170,69 +170,84 @@ function StudentApp() {
   }
 
   async function findBooking(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  event.preventDefault();
 
-    const id = Number(studentId);
+  const trimmedAdmissionNo = admissionNo.trim();
 
-    if (!Number.isInteger(id) || id <= 0) {
-      setError("Please enter a valid student ID.");
-      setBooking(null);
-      return;
-    }
-
-    setLoading(true);
-    setError("");
+  if (!trimmedAdmissionNo) {
+    setError("Please enter your admission number.");
     setBooking(null);
-    setCheckedDocuments([]);
-
-   try {
-  const response = await fetch(
-    `http://localhost:5000/api/bookings/student/${id}`
-  );
-
-      const data: ApiResponse = await response.json();
-
-      if (!response.ok || !data.success || !data.booking) {
-        throw new Error(
-          data.message || "Could not retrieve booking details."
-        );
-      }
-
-      setBooking(data.booking);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Could not connect to the backend."
-      );
-    } finally {
-      setLoading(false);
-    }
+    return;
   }
+
+  setLoading(true);
+  setError("");
+  setBooking(null);
+  setCheckedDocuments([]);
+
+  try {
+    const response = await fetch(
+      `http://localhost:5000/api/bookings/admission/${encodeURIComponent(trimmedAdmissionNo)}`
+    );
+
+    const data: ApiResponse = await response.json();
+
+    if (!response.ok || !data.success || !data.booking) {
+      throw new Error(
+        data.message || "Could not retrieve booking details."
+      );
+    }
+
+    setBooking(data.booking);
+  } catch (err) {
+    setError(
+      err instanceof Error
+        ? err.message
+        : "Could not connect to the backend."
+    );
+  } finally {
+    setLoading(false);
+  }
+}
 
   return (
     <main className="app">
       <header className="page-header">
-        <p className="eyebrow">STUDENT PORTAL</p>
-        <h1>Scholarship Slot System</h1>
-        <p className="subtitle">
-          Student verification and slot allocation portal
-        </p>
-      </header>
+  <div className="portal-brand">
+    <div className="brand-mark">S</div>
+    <div>
+      <p className="eyebrow">COLLEGE SCHOLARSHIP PORTAL</p>
+      <p className="brand-name">Scholarship Verification System</p>
+    </div>
+  </div>
+
+  <div className="header-divider"></div>
+
+  <div className="welcome-section">
+    <div>
+      <p className="eyebrow">STUDENT PORTAL</p>
+      <h1>Scholarship Verification</h1>
+      <p className="subtitle">
+        Manage your verification booking and prepare your documents.
+      </p>
+    </div>
+
+    <span className="portal-tag">Student Access</span>
+  </div>
+</header>
 
       <section className="search-card no-print">
         <h2>Find your booking</h2>
-        <p>Enter your student ID to view your verification details.</p>
+        <p>Enter your admission number to view your verification details.</p>
 
         <form onSubmit={findBooking} className="search-form">
-          <label htmlFor="studentId">Student ID</label>
+          <label htmlFor="admissionNo">Admission Number</label>
           <input
-            id="studentId"
-            type="number"
-            min="1"
-            value={studentId}
-            onChange={(event) => setStudentId(event.target.value)}
-            placeholder="Enter student ID"
+            id="admissionNo"
+            type="text"
+            value={admissionNo}
+            onChange={(event) => setAdmissionNo(event.target.value)}
+            placeholder="Enter admission number"
             required
           />
 
@@ -439,16 +454,13 @@ export default function App() {
 
           <Route path="faculty" element={<AdminFaculty />} />
 
-          <Route
-            path="schedules"
-            element={<div className="admin-page"><h1>Schedule management</h1><p>This module is coming next.</p></div>}
-          />
+          <Route path="schedules" element={<AdminSchedules />} />
 
-          <Route
-            path="bookings"
-            element={<div className="admin-page"><h1>Booking management</h1><p>This module is coming next.</p></div>}
-          />
-        </Route>
+              <Route
+                path="bookings"
+                element={<AdminBookings />}
+              />
+            </Route>
 
         {/* Unknown routes return to the student portal */}
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -7,10 +7,24 @@ import { requireAdmin } from "./middleware/requireAdmin.js";
 import adminAuthRoutes from "./routes/adminAuth.js";
 import adminVenueRoutes from "./routes/adminVenues.js";
 import adminFacultyRoutes from "./routes/adminFaculty.js";
+import adminScheduleRoutes from "./routes/adminSchedules.js";
+import adminOverviewRoutes from "./routes/adminOverview.js";
+import { randomBytes } from "crypto";
+import adminBookingRoutes from "./routes/adminBookings.js";
 
 const app = express();
 const PORT = 5000;
 
+function generateBookingCode() {
+  const year = new Date().getFullYear();
+
+  const characters = randomBytes(4)
+    .toString("hex")
+    .toUpperCase()
+    .slice(0, 6);
+
+  return `SCH-${year}-${characters}`;
+}
 // Allow our React frontend to communicate with this server.
 app.use(cors({
   origin: "http://localhost:5173",
@@ -327,6 +341,7 @@ app.post("/api/bookings", async (req, res) => {
           // 5. Allocate the seat while the slot locks are held.
           const booking = await tx.booking.create({
             data: {
+               bookingCode: generateBookingCode(),
               studentId,
               slotId: slot.id
             },
@@ -457,10 +472,74 @@ app.get("/api/bookings/student/:studentId", async (req, res) => {
     });
   }
 });
+app.get("/api/bookings/admission/:admissionNo", async (req, res) => {
+  const admissionNo = req.params.admissionNo.trim();
+
+  if (!admissionNo) {
+    return res.status(400).json({
+      success: false,
+      message: "Admission number is required."
+    });
+  }
+
+  try {
+    const booking = await prisma.booking.findFirst({
+      where: {
+        student: {
+          admissionNo: {
+            equals: admissionNo,
+            mode: "insensitive"
+          }
+        },
+        status: "CONFIRMED"
+      },
+      include: {
+        student: {
+          select: {
+            id: true,
+            admissionNo: true,
+            fullName: true
+          }
+        },
+        slot: {
+          include: {
+            venue: true,
+            faculty: true
+          }
+        }
+      },
+      orderBy: {
+        createdAt: "desc"
+      }
+    });
+
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        message: "No active booking found for this admission number."
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      booking
+    });
+  } catch (error) {
+    console.error("Fetch booking by admission number failed:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Could not retrieve booking details."
+    });
+  }
+});
 
 app.use("/api/admin", adminAuthRoutes);
 app.use("/api/admin/venues", adminVenueRoutes);
 app.use("/api/admin/faculty", adminFacultyRoutes);
+app.use("/api/admin/schedules", adminScheduleRoutes);
+app.use("/api/admin/overview", adminOverviewRoutes);
+app.use("/api/admin/bookings", adminBookingRoutes);
 // Start the backend server.
 app.listen(PORT, () => {
   console.log(`Server running at http://localhost:${PORT}`);
