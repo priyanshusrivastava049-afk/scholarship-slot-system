@@ -12,9 +12,10 @@ model Student {
   id          Int      @id @default(autoincrement())
   admissionNo String   @unique
   fullName    String
-  email       String?  @unique
+  email       String  @unique
   createdAt   DateTime @default(now())
   bookings Booking[]
+  studentOtp StudentOtp?
 }
 
 
@@ -88,4 +89,17 @@ model Admin {
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+}
+
+model StudentOtp {
+  id        Int      @id @default(autoincrement())
+  studentId Int      @unique
+  otpHash   String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
 }

@@ -1,0 +1,97 @@
+.student-login-page {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+  background: #f4f3ed;
+  font-family: Arial, sans-serif;
+}
+
+.student-login-card {
+  width: 100%;
+  max-width: 460px;
+  padding: 40px;
+  background: #ffffff;
+  border: 1px solid #deded5;
+  border-radius: 8px;
+  box-shadow: 0 12px 35px rgba(25, 40, 30, 0.08);
+}
+
+.student-login-card h1 {
+  margin: 0 0 8px;
+  color: #244b38;
+  font-size: 27px;
+}
+
+.student-login-card > p {
+  margin-bottom: 30px;
+  color: #777;
+}
+
+.login-field {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-bottom: 22px;
+}
+
+.login-field label {
+  color: #303b34;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.login-field input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px 14px;
+  border: 1px solid #c9cec8;
+  border-radius: 5px;
+  outline: none;
+  font-size: 15px;
+}
+
+.login-field input:focus {
+  border-color: #315d45;
+  box-shadow: 0 0 0 3px rgba(49, 93, 69, 0.1);
+}
+
+.student-login-card button {
+  width: 100%;
+  padding: 13px;
+  margin-top: 8px;
+  border: none;
+  border-radius: 5px;
+  background: #28543d;
+  color: white;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.student-login-card button:hover {
+  background: #1e4230;
+}
+
+.student-login-card button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.student-login-card button[type="button"] {
+  background: #e9ece7;
+  color: #304438;
+}
+
+.login-error {
+  margin-top: 16px;
+  color: #b42318;
+  font-size: 14px;
+}
+
+.login-message {
+  margin-top: 16px;
+  color: #28543d;
+  font-size: 14px;
+}

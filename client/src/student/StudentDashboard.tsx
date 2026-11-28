@@ -1,5 +1,5 @@
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState} from "react";
 
 type DashboardSection = "overview" | "booking" | "documents" | "notifications";
 import "../App.css";
@@ -138,7 +138,6 @@ function formatTime(dateString: string) {
 }
 
 export default function StudentDashboard() {
-  const [admissionNo, setAdmissionNo] = useState("");
   const [activeSection, setActiveSection] = useState<DashboardSection>("overview");
   const [booking, setBooking] = useState<Booking | null>(null);
   const [loading, setLoading] = useState(false);
@@ -147,6 +146,47 @@ export default function StudentDashboard() {
   const [isRenewal, setIsRenewal] = useState(true);
   const [admittedThroughCounselling, setAdmittedThroughCounselling] =
     useState(false);
+
+      useEffect(() => {
+    async function loadMyBooking() {
+      try {
+        setLoading(true);
+        setError("");
+
+        const response = await fetch(
+          "http://localhost:5000/api/bookings/me",
+          {
+            credentials: "include",
+          }
+        );
+
+        const data: ApiResponse = await response.json();
+
+        if (response.status === 404) {
+          setBooking(null);
+          return;
+        }
+
+        if (!response.ok || !data.success || !data.booking) {
+          throw new Error(
+            data.message || "Could not retrieve booking details."
+          );
+        }
+
+        setBooking(data.booking);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Could not connect to the backend."
+        );
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadMyBooking();
+  }, []);
 
   const applicableDocuments = documents.filter((document) => {
     if (document.id === 2) return admittedThroughCounselling;
@@ -166,48 +206,6 @@ export default function StudentDashboard() {
     );
   }
 
-  async function findBooking(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    const trimmedAdmissionNo = admissionNo.trim();
-
-    if (!trimmedAdmissionNo) {
-      setError("Please enter your admission number.");
-      setBooking(null);
-      return;
-    }
-
-    setLoading(true);
-    setError("");
-    setBooking(null);
-    setCheckedDocuments([]);
-
-    try {
-      const response = await fetch(
-        `http://localhost:5000/api/bookings/admission/${encodeURIComponent(
-          trimmedAdmissionNo
-        )}`
-      );
-
-      const data: ApiResponse = await response.json();
-
-      if (!response.ok || !data.success || !data.booking) {
-        throw new Error(
-          data.message || "Could not retrieve booking details."
-        );
-      }
-
-      setBooking(data.booking);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Could not connect to the backend."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
 
   return (
     <main className="app">
@@ -269,33 +267,6 @@ export default function StudentDashboard() {
     Notifications
   </button>
 </nav>
-
-      <section className="search-card no-print">
-        <h2>Find your booking</h2>
-        <p>Enter your admission number to view your verification details.</p>
-
-        <form onSubmit={findBooking} className="search-form">
-          <label htmlFor="admissionNo">Admission Number</label>
-          <input
-            id="admissionNo"
-            type="text"
-            value={admissionNo}
-            onChange={(event) => setAdmissionNo(event.target.value)}
-            placeholder="Enter admission number"
-            required
-          />
-
-          <button type="submit" disabled={loading}>
-            {loading ? "Finding booking..." : "View booking"}
-          </button>
-        </form>
-
-        {error && (
-          <p className="error-message" role="alert">
-            {error}
-          </p>
-        )}
-      </section>
 {!booking && !loading && !error && (
   <section className="student-welcome-card">
     <p className="eyebrow">WELCOME TO YOUR STUDENT PORTAL</p>
@@ -398,10 +369,19 @@ export default function StudentDashboard() {
               <strong>Before your visit</strong>
               <p>
                 Arrange your documents in the exact order shown in the
-                checklist below. Bring the required documents for verification
+                checklist. Bring the required documents for verification
                 and keep your booking reference available.
               </p>
             </div>
+            <div className="document-actions no-print">
+  <button
+    type="button"
+    className="print-button"
+    onClick={() => window.print()}
+  >
+    Print Booking Slip
+  </button>
+</div>
           </section>
 )}
 {activeSection === "documents" && (
@@ -438,8 +418,10 @@ export default function StudentDashboard() {
                 <input
                   type="checkbox"
                   checked={admittedThroughCounselling}
+                  
                   onChange={(event) =>
                     setAdmittedThroughCounselling(event.target.checked)
+                    
                   }
                 />
                 <span>I was admitted through counselling</span>
@@ -483,13 +465,7 @@ export default function StudentDashboard() {
             </div>
 
             <div className="document-actions no-print">
-              <button
-                type="button"
-                className="print-button"
-                onClick={() => window.print()}
-              >
-                Print booking slip and checklist
-              </button>
+              
 
               <button
                 type="button"

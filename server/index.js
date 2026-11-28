@@ -11,6 +11,9 @@ import adminScheduleRoutes from "./routes/adminSchedules.js";
 import adminOverviewRoutes from "./routes/adminOverview.js";
 import { randomBytes } from "crypto";
 import adminBookingRoutes from "./routes/adminBookings.js";
+import adminStudentRoutes from "./routes/adminStudents.js";
+import studentAuthRoutes from "./routes/studentAuth.js";
+import { requireStudent } from "./middleware/requireStudent.js";
 
 const app = express();
 const PORT = 5000;
@@ -62,33 +65,58 @@ app.get("/api/db-check", async (req, res) => {
 });
 
 
-app.post("/api/students", async (req, res) => {
+app.post("/api/students",requireAdmin, async (req, res) => {
   try {
     const { admissionNo, fullName, email } = req.body;
 
+    const normalizedEmail =
+  typeof email === "string" ? email.trim().toLowerCase() : "";
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
     // Validate required fields
     if (
-      typeof admissionNo !== "string" ||
-      !admissionNo.trim() ||
-      typeof fullName !== "string" ||
-      !fullName.trim()
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Admission number and full name are required."
-      });
-    }
+  typeof admissionNo !== "string" ||
+  !admissionNo.trim() ||
+  typeof fullName !== "string" ||
+  !fullName.trim() ||
+  !normalizedEmail
+) {
+  return res.status(400).json({
+    success: false,
+    message: "Admission number, full name, and email are required."
+  });
+}
 
-    // Create the student in PostgreSQL
+if (
+  normalizedEmail.length > 254 ||
+  !emailPattern.test(normalizedEmail)
+) {
+  return res.status(400).json({
+    success: false,
+    message: "Please provide a valid email address."
+  });
+}
+
+    // Normalize and validate admission number
+const normalizedAdmissionNo = admissionNo.trim().toUpperCase();
+
+const admissionNoPattern = /^\d{4}[BM]\d{8}$/;
+
+if (!admissionNoPattern.test(normalizedAdmissionNo)) {
+  return res.status(400).json({
+    success: false,
+    message: "Invalid admission number. Use YYYYB######## for B.Tech or YYYY M######## for MCA."
+  });
+}
+
     const student = await prisma.student.create({
-      data: {
-        admissionNo: admissionNo.trim(),
-        fullName: fullName.trim(),
-        ...(typeof email === "string" && email.trim()
-          ? { email: email.trim() }
-          : {})
-      }
-    });
+  data: {
+    admissionNo: normalizedAdmissionNo,
+    fullName: fullName.trim(),
+    email: normalizedEmail
+  }
+});
 
     // Return the newly created student
     return res.status(201).json({
@@ -115,7 +143,7 @@ app.post("/api/students", async (req, res) => {
 });
 
 
-app.get("/api/students", async (req, res) => {
+app.get("/api/students", requireAdmin, async (req, res) => {
   try {
     const students = await prisma.student.findMany({
       orderBy: {
@@ -139,7 +167,7 @@ app.get("/api/students", async (req, res) => {
 });
 
 
-app.get("/api/students/:id", async (req, res) => {
+app.get("/api/students/:id",requireAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id);
 
@@ -252,15 +280,8 @@ app.get("/api/slots/:id", async (req, res) => {
 });
 
 
-app.post("/api/bookings", async (req, res) => {
-  const studentId = Number(req.body.studentId);
-
-  if (!Number.isInteger(studentId) || studentId <= 0) {
-    return res.status(400).json({
-      success: false,
-      message: "A valid student ID is required."
-    });
-  }
+app.post("/api/bookings", requireStudent, async (req, res) => {
+  const studentId = req.student.id;
 
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
@@ -416,20 +437,11 @@ app.post("/api/bookings", async (req, res) => {
   });
 });
 
-app.get("/api/bookings/student/:studentId", async (req, res) => {
-  const studentId = Number(req.params.studentId);
-
-  if (!Number.isInteger(studentId) || studentId <= 0) {
-    return res.status(400).json({
-      success: false,
-      message: "Invalid student ID."
-    });
-  }
-
+app.get("/api/bookings/me", requireStudent, async (req, res) => {
   try {
     const booking = await prisma.booking.findFirst({
       where: {
-        studentId,
+        studentId: req.student.id,
         status: "CONFIRMED"
       },
       include: {
@@ -437,7 +449,8 @@ app.get("/api/bookings/student/:studentId", async (req, res) => {
           select: {
             id: true,
             admissionNo: true,
-            fullName: true
+            fullName: true,
+            email: true
           }
         },
         slot: {
@@ -455,7 +468,7 @@ app.get("/api/bookings/student/:studentId", async (req, res) => {
     if (!booking) {
       return res.status(404).json({
         success: false,
-        message: "No active booking found for this student."
+        message: "No active booking found."
       });
     }
 
@@ -464,68 +477,7 @@ app.get("/api/bookings/student/:studentId", async (req, res) => {
       booking
     });
   } catch (error) {
-    console.error("Fetch booking failed:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Could not retrieve booking details."
-    });
-  }
-});
-app.get("/api/bookings/admission/:admissionNo", async (req, res) => {
-  const admissionNo = req.params.admissionNo.trim();
-
-  if (!admissionNo) {
-    return res.status(400).json({
-      success: false,
-      message: "Admission number is required."
-    });
-  }
-
-  try {
-    const booking = await prisma.booking.findFirst({
-      where: {
-        student: {
-          admissionNo: {
-            equals: admissionNo,
-            mode: "insensitive"
-          }
-        },
-        status: "CONFIRMED"
-      },
-      include: {
-        student: {
-          select: {
-            id: true,
-            admissionNo: true,
-            fullName: true
-          }
-        },
-        slot: {
-          include: {
-            venue: true,
-            faculty: true
-          }
-        }
-      },
-      orderBy: {
-        createdAt: "desc"
-      }
-    });
-
-    if (!booking) {
-      return res.status(404).json({
-        success: false,
-        message: "No active booking found for this admission number."
-      });
-    }
-
-    return res.status(200).json({
-      success: true,
-      booking
-    });
-  } catch (error) {
-    console.error("Fetch booking by admission number failed:", error);
+    console.error("Fetch student booking failed:", error);
 
     return res.status(500).json({
       success: false,
@@ -537,9 +489,11 @@ app.get("/api/bookings/admission/:admissionNo", async (req, res) => {
 app.use("/api/admin", adminAuthRoutes);
 app.use("/api/admin/venues", adminVenueRoutes);
 app.use("/api/admin/faculty", adminFacultyRoutes);
+app.use("/api/admin/students", adminStudentRoutes);
 app.use("/api/admin/schedules", adminScheduleRoutes);
 app.use("/api/admin/overview", adminOverviewRoutes);
 app.use("/api/admin/bookings", adminBookingRoutes);
+app.use("/api/student-auth", studentAuthRoutes);
 // Start the backend server.
 app.listen(PORT, () => {
   console.log(`Server running at http://localhost:${PORT}`);

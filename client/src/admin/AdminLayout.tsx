@@ -16,6 +16,7 @@ const navigation = [
   { label: "Overview", path: "/admin", icon: "OV" },
   { label: "Venues", path: "/admin/venues", icon: "VN" },
   { label: "Faculty", path: "/admin/faculty", icon: "FC" },
+  { label: "Students", path: "/admin/students", icon: "ST" },
   { label: "Schedules", path: "/admin/schedules", icon: "SC" },
   { label: "Bookings", path: "/admin/bookings", icon: "BK" },
 ];

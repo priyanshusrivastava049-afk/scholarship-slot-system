@@ -1,0 +1,307 @@
+import express from "express";
+import crypto from "node:crypto";
+import jwt from "jsonwebtoken";
+import prisma from "../lib/prisma.js";
+import { sendOtpEmail } from "../lib/email.js";
+import { requireStudent } from "../middleware/requireStudent.js";
+
+const router = express.Router();
+
+function hashOtp(otp) {
+  return crypto
+    .createHmac("sha256", process.env.OTP_HASH_SECRET)
+    .update(otp)
+    .digest("hex");
+}
+router.post("/request-otp", async (req, res) => {
+  try {
+    const { admissionNo, email } = req.body;
+
+    const normalizedAdmissionNo =
+      typeof admissionNo === "string"
+        ? admissionNo.trim().toUpperCase()
+        : "";
+
+    const normalizedEmail =
+      typeof email === "string"
+        ? email.trim().toLowerCase()
+        : "";
+
+    const admissionPattern = /^\d{4}[BM]\d{8}$/;
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (
+      !admissionPattern.test(normalizedAdmissionNo) ||
+      !emailPattern.test(normalizedEmail) ||
+      normalizedEmail.length > 254
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter valid admission details.",
+      });
+    }
+
+    if (!process.env.OTP_HASH_SECRET) {
+      throw new Error("OTP_HASH_SECRET is not configured.");
+    }
+
+    const student = await prisma.student.findFirst({
+      where: {
+        admissionNo: normalizedAdmissionNo,
+        email: normalizedEmail,
+      },
+    });
+
+    const genericMessage =
+      "If the details match a registered student, an OTP will be sent to the registered email.";
+
+    if (!student) {
+      return res.status(200).json({
+        success: true,
+        message: genericMessage,
+      });
+    }
+
+    const existingOtp = await prisma.studentOtp.findUnique({
+      where: { studentId: student.id },
+    });
+
+    // Prevent repeated OTP requests within 60 seconds.
+    if (
+      existingOtp &&
+      Date.now() - existingOtp.createdAt.getTime() < 60 * 1000
+    ) {
+      return res.status(200).json({
+        success: true,
+        message: genericMessage,
+      });
+    }
+
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    const otpHash = hashOtp(otp);
+
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+
+    await prisma.studentOtp.upsert({
+      where: { studentId: student.id },
+      update: {
+        otpHash,
+        expiresAt,
+        attempts: 0,
+        createdAt: new Date(),
+      },
+      create: {
+        studentId: student.id,
+        otpHash,
+        expiresAt,
+      },
+    });
+
+    try {
+      await sendOtpEmail(student.email, otp);
+    } catch (emailError) {
+      await prisma.studentOtp.deleteMany({
+        where: { studentId: student.id },
+      });
+
+      console.error("Student OTP email delivery failed:", emailError);
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to send verification email. Please try again later.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: genericMessage,
+    });
+  } catch (error) {
+    console.error("Student OTP request error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Something went wrong. Please try again later.",
+    });
+  }
+});
+
+router.post("/verify-otp", async (req, res) => {
+  try {
+    const { admissionNo, email, otp } = req.body;
+
+    const normalizedAdmissionNo =
+      typeof admissionNo === "string"
+        ? admissionNo.trim().toUpperCase()
+        : "";
+
+    const normalizedEmail =
+      typeof email === "string"
+        ? email.trim().toLowerCase()
+        : "";
+
+    const admissionPattern = /^\d{4}[BM]\d{8}$/;
+
+    if (
+      !admissionPattern.test(normalizedAdmissionNo) ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) ||
+      typeof otp !== "string" ||
+      !/^\d{6}$/.test(otp)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid verification details.",
+      });
+    }
+
+    const student = await prisma.student.findFirst({
+      where: {
+        admissionNo: normalizedAdmissionNo,
+        email: normalizedEmail,
+      },
+    });
+
+    if (!student) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid or expired verification code.",
+      });
+    }
+
+    const otpRecord = await prisma.studentOtp.findUnique({
+      where: { studentId: student.id },
+    });
+
+    if (!otpRecord || otpRecord.expiresAt <= new Date()) {
+      if (otpRecord) {
+        await prisma.studentOtp.deleteMany({
+          where: { studentId: student.id },
+        });
+      }
+
+      return res.status(401).json({
+        success: false,
+        message: "Invalid or expired verification code.",
+      });
+    }
+
+    if (otpRecord.attempts >= 5) {
+      await prisma.studentOtp.deleteMany({
+        where: { studentId: student.id },
+      });
+
+      return res.status(429).json({
+        success: false,
+        message: "Too many attempts. Please request a new OTP.",
+      });
+    }
+
+    const providedHash = hashOtp(otp);
+    const storedHash = Buffer.from(otpRecord.otpHash, "hex");
+    const providedBuffer = Buffer.from(providedHash, "hex");
+
+    const isValid =
+      storedHash.length === providedBuffer.length &&
+      crypto.timingSafeEqual(storedHash, providedBuffer);
+
+    if (!isValid) {
+      const updatedOtp = await prisma.studentOtp.update({
+        where: { studentId: student.id },
+        data: {
+          attempts: { increment: 1 },
+        },
+      });
+
+      if (updatedOtp.attempts >= 5) {
+        await prisma.studentOtp.deleteMany({
+          where: { studentId: student.id },
+        });
+      }
+
+      return res.status(401).json({
+        success: false,
+        message: "Invalid or expired verification code.",
+      });
+    }
+
+    const consumedOtp = await prisma.studentOtp.deleteMany({
+      where: {
+        studentId: student.id,
+        otpHash: otpRecord.otpHash,
+        expiresAt: { gt: new Date() },
+        attempts: { lt: 5 },
+      },
+    });
+
+    if (consumedOtp.count !== 1) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid or expired verification code.",
+      });
+    }
+
+    const jwtSecret = process.env.JWT_SECRET;
+
+    if (!jwtSecret) {
+      throw new Error("JWT_SECRET is not configured.");
+    }
+
+    const token = jwt.sign(
+      {},
+      jwtSecret,
+      {
+        subject: String(student.id),
+        expiresIn: "2h",
+      }
+    );
+
+    res.cookie("studentToken", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 2 * 60 * 60 * 1000,
+      path: "/",
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Student login successful.",
+      student: {
+        id: student.id,
+        admissionNo: student.admissionNo,
+        fullName: student.fullName,
+        email: student.email,
+      },
+    });
+  } catch (error) {
+    console.error("Student OTP verification error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Something went wrong. Please try again later.",
+    });
+  }
+});
+
+router.get("/me", requireStudent, (req, res) => {
+  return res.status(200).json({
+    success: true,
+    student: req.student,
+  });
+});
+
+router.post("/logout", (req, res) => {
+  res.clearCookie("studentToken", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+  });
+
+  return res.status(200).json({
+    success: true,
+    message: "Student logged out successfully.",
+  });
+});
+
+export default router;
