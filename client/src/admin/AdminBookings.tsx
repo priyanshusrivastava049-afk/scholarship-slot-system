@@ -31,6 +31,7 @@ export default function AdminBookings() {
   const [error, setError] = useState("");
 const [searchTerm, setSearchTerm] = useState("");
 const [statusFilter, setStatusFilter] = useState("ALL");
+const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
 
   const loadBookings = useCallback(async () => {
     setLoading(true);
@@ -153,6 +154,7 @@ const cancelledBookings = bookings.filter(
           <th>Venue</th>
           <th>Faculty</th>
           <th>Status</th>
+          <th>Action</th>
         </tr>
       </thead>
 
@@ -190,17 +192,94 @@ const cancelledBookings = bookings.filter(
             <td>{booking.slot.faculty.fullName}</td>
 
             <td>{booking.status}</td>
+            <td>
+  <button
+    className="view-booking-btn"
+    onClick={() => setSelectedBooking(booking)}
+  >
+    View Details
+  </button>
+</td>
           </tr>
         ))}
         {filteredBookings.length === 0 && (
   <tr>
-    <td colSpan={8} className="no-bookings">
+    <td colSpan={9} className="no-bookings">
       No matching bookings found.
     </td>
   </tr>
 )}
       </tbody>
     </table>
+  </div>
+)}
+{selectedBooking && (
+  <div className="booking-details-overlay"
+  onClick={() => setSelectedBooking(null)}>
+    <div className="booking-details-panel"
+    onClick={(e) => e.stopPropagation()}>
+      <div className="booking-details-header">
+        <h2>Booking Details</h2>
+
+        <button
+          onClick={() => setSelectedBooking(null)}
+          aria-label="Close booking details"
+        >
+          ×
+        </button>
+      </div>
+
+      <p>Booking Reference</p>
+      <h3>{selectedBooking.bookingCode}</h3>
+
+      <p>Booking ID</p>
+      <h3>#{selectedBooking.id}</h3>
+
+      <p>Booking Status</p>
+      <h3>{selectedBooking.status}</h3>
+
+      <hr />
+
+      <h3>Student Information</h3>
+      <p>Name: {selectedBooking.student.fullName}</p>
+      <p>Admission Number: {selectedBooking.student.admissionNo}</p>
+
+      <hr />
+
+      <h3>Verification Information</h3>
+      <p>
+        Date: {new Date(selectedBooking.slot.startAt).toLocaleDateString("en-IN", {
+          timeZone: "Asia/Kolkata",
+        })}
+      </p>
+
+      <p>
+        Start Time: {new Date(selectedBooking.slot.startAt).toLocaleTimeString("en-IN", {
+          hour: "2-digit",
+          minute: "2-digit",
+          timeZone: "Asia/Kolkata",
+        })}
+      </p>
+
+      <p>
+        End Time: {new Date(selectedBooking.slot.endAt).toLocaleTimeString("en-IN", {
+          hour: "2-digit",
+          minute: "2-digit",
+          timeZone: "Asia/Kolkata",
+        })}
+      </p>
+
+      <p>Venue: {selectedBooking.slot.venue.name}</p>
+      <p>Faculty: {selectedBooking.slot.faculty.fullName}</p>
+
+      <hr />
+
+      <p>
+        Booking Created: {new Date(selectedBooking.createdAt).toLocaleString("en-IN", {
+          timeZone: "Asia/Kolkata",
+        })}
+      </p>
+    </div>
   </div>
 )}
     </div>
