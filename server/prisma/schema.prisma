@@ -16,6 +16,7 @@ model Student {
   createdAt   DateTime @default(now())
   bookings Booking[]
   studentOtp StudentOtp?
+  notifications StudentNotification[]
 }
 
 
@@ -24,6 +25,20 @@ enum BookingStatus {
   CANCELLED
   COMPLETED
 }
+
+enum NotificationType {
+  BOOKING_CONFIRMED
+  REMINDER_24_HOURS
+  REMINDER_1_HOUR
+}
+
+enum EmailDeliveryStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+}
+
 
 model Venue {
   id        Int      @id @default(autoincrement())
@@ -79,6 +94,7 @@ model Booking {
 
   @@unique([studentId, slotId])
   @@index([slotId, status])
+  notifications StudentNotification[]
 }
 
 model Admin {
@@ -102,4 +118,33 @@ model StudentOtp {
   student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@index([expiresAt])
+}
+
+model StudentNotification {
+  id              Int                 @id @default(autoincrement())
+  type            NotificationType
+  title           String
+  message         String
+
+  scheduledAt     DateTime
+  emailStatus     EmailDeliveryStatus @default(PENDING)
+  emailAttempts   Int                 @default(0)
+  nextAttemptAt   DateTime?
+  emailSentAt     DateTime?
+  emailLastError  String?
+  processingAt DateTime?
+
+  readAt          DateTime?
+  createdAt       DateTime            @default(now())
+
+  studentId       Int
+  bookingId       Int
+
+  student         Student             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  booking         Booking             @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@unique([bookingId, type])
+  @@index([emailStatus, scheduledAt])
+  @@index([emailStatus, nextAttemptAt])
+  @@index([studentId, scheduledAt])
 }

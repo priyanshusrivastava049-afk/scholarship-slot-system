@@ -1632,6 +1632,93 @@ img {
   margin: 0 auto;
 }
 
+
+.notification-count {
+  background: #edf3ed;
+  color: #315b3d;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.notifications-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.notification-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 20px;
+  border: 1px solid #dce2d9;
+  background: #ffffff;
+}
+
+.notification-item.unread {
+  background: #f7faf6;
+  border-left: 4px solid #477a50;
+}
+
+.notification-item.read {
+  background: #fafafa;
+  border-left: 4px solid #dce2d9;
+}
+
+.notification-item h3 {
+  color: #263b30;
+  font-size: 16px;
+  margin: 0 0 8px;
+}
+
+.notification-item p {
+  color: #68736b;
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 0 0 10px;
+}
+
+.notification-item small {
+  color: #89918a;
+  font-size: 12px;
+}
+
+.notification-item button {
+  flex-shrink: 0;
+  padding: 9px 13px;
+  border: 1px solid #477a50;
+  background: #ffffff;
+  color: #315b3d;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.notification-item button:hover {
+  background: #edf3ed;
+}
+
+.notification-item span {
+  color: #89918a;
+  font-size: 13px;
+}
+
+.notification-error {
+  margin-top: 20px;
+  color: #b42318;
+  font-size: 14px;
+}
+
+@media (max-width: 600px) {
+  .notification-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+
 @media (max-width: 600px) {
   .student-notifications-card {
     padding: 22px 18px;
@@ -1670,4 +1757,43 @@ img {
 
 .overview-booking-status strong.booking-status-cancelled {
   color: #a33a32;
+}
+.student-header-profile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  padding: 10px 16px;
+  border-left: 1px solid #dce5df;
+}
+
+.student-header-profile strong {
+  color: #183d2b;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.student-header-profile span {
+  color: #64746a;
+  font-size: 12px;
+}
+.student-logout-button {
+  padding: 10px 18px;
+  background: #ffffff;
+  color: #a13b3b;
+  border: 1px solid #d9aaaa;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.student-logout-button:hover {
+  background: #fff3f3;
+}
+
+.student-logout-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }

@@ -1,5 +1,6 @@
 
-import { useEffect, useState} from "react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 type DashboardSection = "overview" | "booking" | "documents" | "notifications";
 import "../App.css";
@@ -25,6 +26,30 @@ type ApiResponse = {
   success: boolean;
   message?: string;
   booking?: Booking;
+};
+
+type Student = {
+  id: number;
+  admissionNo: string;
+  fullName: string;
+  email: string;
+};
+
+type StudentApiResponse = {
+  success: boolean;
+  student: Student;
+  message?: string;
+};
+
+type StudentNotification = {
+  id: number;
+  type: "BOOKING_CONFIRMED" | "REMINDER_24_HOURS" | "REMINDER_1_HOUR";
+  title: string;
+  message: string;
+  scheduledAt: string;
+  readAt: string | null;
+  createdAt: string;
+  emailStatus: "PENDING" | "PROCESSING" | "SENT" | "FAILED";
 };
 
 type DocumentItem = {
@@ -141,11 +166,96 @@ export default function StudentDashboard() {
   const [activeSection, setActiveSection] = useState<DashboardSection>("overview");
   const [booking, setBooking] = useState<Booking | null>(null);
   const [loading, setLoading] = useState(false);
+  const [student, setStudent] = useState<Student | null>(null);
+  const [notifications, setNotifications] = useState<StudentNotification[]>([]);
+const [unreadCount, setUnreadCount] = useState(0);
+const [notificationsLoading, setNotificationsLoading] = useState(false);
+const [notificationError, setNotificationError] = useState("");
+const [studentLoading, setStudentLoading] = useState(true);
   const [error, setError] = useState("");
   const [checkedDocuments, setCheckedDocuments] = useState<number[]>([]);
   const [isRenewal, setIsRenewal] = useState(true);
   const [admittedThroughCounselling, setAdmittedThroughCounselling] =
     useState(false);
+const navigate = useNavigate();
+const [loggingOut, setLoggingOut] = useState(false);
+const [allocating, setAllocating] = useState(false);
+
+
+useEffect(() => {
+  if (activeSection !== "notifications") return;
+
+  async function loadNotifications() {
+    try {
+      setNotificationsLoading(true);
+      setNotificationError("");
+
+      const response = await fetch(
+        "http://localhost:5000/api/student/notifications",
+        {
+          credentials: "include",
+          cache: "no-store",
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(
+          data.message || "Could not load notifications."
+        );
+      }
+
+      setNotifications(data.notifications);
+      setUnreadCount(data.unreadCount);
+    } catch (err) {
+      setNotificationError(
+        err instanceof Error
+          ? err.message
+          : "Could not load notifications."
+      );
+    } finally {
+      setNotificationsLoading(false);
+    }
+  }
+
+  loadNotifications();
+}, [activeSection]);
+
+
+async function markNotificationAsRead(notificationId: number) {
+  try {
+    const response = await fetch(
+      `http://localhost:5000/api/student/notifications/${notificationId}/read`,
+      {
+        method: "PATCH",
+        credentials: "include",
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || "Could not update notification.");
+    }
+
+    setNotifications((previous) =>
+      previous.map((notification) =>
+        notification.id === notificationId
+          ? { ...notification, readAt: new Date().toISOString() }
+          : notification
+      )
+    );
+
+    setUnreadCount((previous) => Math.max(0, previous - 1));
+  } catch (err) {
+    setNotificationError(
+      err instanceof Error
+        ? err.message
+        : "Could not update notification."
+    );
+  }
+}
 
       useEffect(() => {
     async function loadMyBooking() {
@@ -153,12 +263,13 @@ export default function StudentDashboard() {
         setLoading(true);
         setError("");
 
-        const response = await fetch(
-          "http://localhost:5000/api/bookings/me",
-          {
-            credentials: "include",
-          }
-        );
+      const response = await fetch(
+  "http://localhost:5000/api/bookings/me",
+  {
+    credentials: "include",
+    cache: "no-store",
+  }
+);
 
         const data: ApiResponse = await response.json();
 
@@ -188,6 +299,35 @@ export default function StudentDashboard() {
     loadMyBooking();
   }, []);
 
+  useEffect(() => {
+  async function loadStudentProfile() {
+    try {
+      const response = await fetch(
+        "http://localhost:5000/api/student-auth/me",
+        {
+          credentials: "include",
+          cache: "no-store",
+        }
+      );
+
+      const data: StudentApiResponse = await response.json();
+
+      if (!response.ok || !data.success || !data.student) {
+        throw new Error(data.message || "Could not load student profile.");
+      }
+
+      setStudent(data.student);
+    } catch (err) {
+      console.error("Student profile error:", err);
+    } finally {
+      setStudentLoading(false);
+    }
+  }
+
+  loadStudentProfile();
+}, []);
+
+
   const applicableDocuments = documents.filter((document) => {
     if (document.id === 2) return admittedThroughCounselling;
     if (document.id === 16) return isRenewal;
@@ -197,6 +337,81 @@ export default function StudentDashboard() {
   const checkedCount = applicableDocuments.filter((document) =>
     checkedDocuments.includes(document.id)
   ).length;
+
+  async function handleLogout() {
+  try {
+    setLoggingOut(true);
+
+    const response = await fetch(
+      "http://localhost:5000/api/student-auth/logout",
+      {
+        method: "POST",
+        credentials: "include",
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error("Logout failed. Please try again.");
+    }
+
+    navigate("/student/login", { replace: true });
+  } catch (err) {
+    console.error("Student logout error:", err);
+    setLoggingOut(false);
+    alert("Could not log out. Please try again.");
+  }
+}
+
+async function handleAllocateSlot() {
+  try {
+    setAllocating(true);
+    setError("");
+
+    const response = await fetch(
+      "http://localhost:5000/api/bookings",
+      {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({}),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || "Could not allocate a booking.");
+    }
+
+    // Fetch the newly allocated booking.
+    const bookingResponse = await fetch(
+      "http://localhost:5000/api/bookings/me",
+      {
+        credentials: "include",
+        cache: "no-store",
+      }
+    );
+
+    const bookingData: ApiResponse = await bookingResponse.json();
+
+    if (!bookingResponse.ok || !bookingData.success || !bookingData.booking) {
+      throw new Error("Booking was created, but its details could not be loaded. Please refresh.");
+    }
+
+    setBooking(bookingData.booking);
+    setActiveSection("overview");
+  } catch (err) {
+    setError(
+      err instanceof Error
+        ? err.message
+        : "Something went wrong while allocating your slot."
+    );
+  } finally {
+    setAllocating(false);
+  }
+}
 
   function toggleDocument(id: number) {
     setCheckedDocuments((previous) =>
@@ -229,7 +444,27 @@ export default function StudentDashboard() {
             </p>
           </div>
 
-          <span className="portal-tag">Student Access</span>
+         <div className="student-header-profile">
+  {studentLoading ? (
+    <span>Loading profile...</span>
+  ) : student ? (
+    <>
+      <strong>{student.fullName}</strong>
+      <span>{student.admissionNo}</span>
+      <span>{student.email}</span>
+    </>
+  ) : (
+    <span>Student Access</span>
+  )}
+</div>
+    <button
+  type="button"
+  className="student-logout-button"
+  onClick={handleLogout}
+  disabled={loggingOut}
+>
+  {loggingOut ? "Logging out..." : "Logout"}
+</button>
         </div>
       </header>
 
@@ -248,7 +483,7 @@ export default function StudentDashboard() {
     className={activeSection === "booking" ? "active" : ""}
     onClick={() => setActiveSection("booking")}
   >
-    My Booking
+   {booking ? "My Booking" : "Book a Slot"}
   </button>
 
   <button
@@ -256,7 +491,7 @@ export default function StudentDashboard() {
     className={activeSection === "documents" ? "active" : ""}
     onClick={() => setActiveSection("documents")}
   >
-    Documents
+    Documents Requied
   </button>
 
   <button
@@ -267,18 +502,62 @@ export default function StudentDashboard() {
     Notifications
   </button>
 </nav>
-{!booking && !loading && !error && (
+{!booking && !loading && !error && activeSection === "overview" && (
   <section className="student-welcome-card">
-    <p className="eyebrow">WELCOME TO YOUR STUDENT PORTAL</p>
-    <h2>Your scholarship verification dashboard</h2>
+    <p className="eyebrow">STUDENT DASHBOARD</p>
+    <h2>Welcome, {student?.fullName || "Student"}</h2>
+
+    <h3>No active booking found</h3>
+
     <p>
-      Enter your admission number above to access your booking details,
-      verification schedule, document checklist and student notifications.
+      Your scholarship verification slot has not been allocated yet.
+      Once a booking is confirmed, your verification date, time,
+      venue and booking reference will appear here.
+    </p>
+
+    <p>
+      If you believe you should already have a booking, please
+      contact the college administration.
     </p>
   </section>
 )}
+{activeSection === "booking" && !booking && (
+  <section className="booking-card">
+    <div className="booking-header">
+      <div>
+        <p className="eyebrow">SLOT ALLOCATION</p>
+        <h2>Book Your Verification Slot</h2>
+      </div>
+    </div>
+
+    <div className="notice">
+      <strong>Automatic Slot Allocation</strong>
+      <p>
+        Your verification slot will be automatically assigned
+        based on the earliest available schedule and remaining
+        capacity. You cannot select a date, time or venue.
+      </p>
+    </div>
+
+    {error && (
+      <p className="error-message">{error}</p>
+    )}
+
+    <div className="document-actions no-print">
+      <button
+        type="button"
+        className="print-button"
+        onClick={handleAllocateSlot}
+        disabled={allocating}
+      >
+        {allocating ? "Allocating Slot..." : "Allocate My Slot"}
+      </button>
+    </div>
+  </section>
+)}
+
       {booking && (
-        <> 
+        <>
          {activeSection === "overview" && (
   <section className="student-overview-card">
   <div>
@@ -384,6 +663,8 @@ export default function StudentDashboard() {
 </div>
           </section>
 )}
+  </>
+)}
 {activeSection === "documents" && (
           <section className="documents-card">
             <div className="documents-header">
@@ -418,10 +699,10 @@ export default function StudentDashboard() {
                 <input
                   type="checkbox"
                   checked={admittedThroughCounselling}
-                  
+
                   onChange={(event) =>
                     setAdmittedThroughCounselling(event.target.checked)
-                    
+
                   }
                 />
                 <span>I was admitted through counselling</span>
@@ -465,7 +746,7 @@ export default function StudentDashboard() {
             </div>
 
             <div className="document-actions no-print">
-              
+
 
               <button
                 type="button"
@@ -477,6 +758,7 @@ export default function StudentDashboard() {
             </div>
           </section>
 )}
+
 {activeSection === "notifications" && (
   <section className="student-notifications-card">
     <div className="documents-header">
@@ -484,22 +766,74 @@ export default function StudentDashboard() {
         <p className="eyebrow">STUDENT UPDATES</p>
         <h2>Notifications</h2>
         <p>
-          Important updates about your scholarship verification will appear here.
+          Important updates about your scholarship verification.
         </p>
+      </div>
+
+      <div className="notification-count">
+        {unreadCount} unread
       </div>
     </div>
 
-    <div className="notifications-empty">
-      <h3>No notifications yet</h3>
-      <p>
-        You will receive updates here when your booking is confirmed,
-        your verification date approaches, or your schedule changes.
+    {notificationsLoading && (
+      <p>Loading notifications...</p>
+    )}
+
+    {notificationError && (
+      <p className="notification-error">
+        {notificationError}
       </p>
-    </div>
+    )}
+
+    {!notificationsLoading && !notificationError && notifications.length === 0 && (
+      <div className="notifications-empty">
+        <h3>No notifications yet</h3>
+        <p>
+          You will receive updates here when your booking is
+          confirmed or your verification date approaches.
+        </p>
+      </div>
+    )}
+
+    {!notificationsLoading && notifications.length > 0 && (
+      <div className="notifications-list">
+        {notifications.map((notification) => (
+          <article
+            key={notification.id}
+            className={`notification-item ${
+              notification.readAt ? "read" : "unread"
+            }`}
+          >
+            <div>
+              <h3>{notification.title}</h3>
+              <p>{notification.message}</p>
+
+              <small>
+                {formatDate(notification.createdAt)} ·{" "}
+                {formatTime(notification.createdAt)}
+              </small>
+            </div>
+
+            {!notification.readAt && (
+              <button
+                type="button"
+                onClick={() => markNotificationAsRead(notification.id)}
+              >
+                Mark as read
+              </button>
+            )}
+
+            {notification.readAt && (
+              <span>Read</span>
+            )}
+          </article>
+        ))}
+      </div>
+    )}
   </section>
 )}
-        </>
-      )}
+
+
 
       <footer className="page-footer">
         Scholarship Slot Allocation System

@@ -14,6 +14,9 @@ import adminBookingRoutes from "./routes/adminBookings.js";
 import adminStudentRoutes from "./routes/adminStudents.js";
 import studentAuthRoutes from "./routes/studentAuth.js";
 import { requireStudent } from "./middleware/requireStudent.js";
+import { createBookingNotifications } from "./lib/notificationService.js";
+import { startNotificationWorker } from "./workers/notificationWorker.js";
+import studentNotificationRoutes from "./routes/studentNotifications.js";
 
 const app = express();
 const PORT = 5000;
@@ -383,6 +386,8 @@ app.post("/api/bookings", requireStudent, async (req, res) => {
             }
           });
 
+          await createBookingNotifications(tx, booking);
+
           return {
             status: 201,
             body: {
@@ -494,7 +499,9 @@ app.use("/api/admin/schedules", adminScheduleRoutes);
 app.use("/api/admin/overview", adminOverviewRoutes);
 app.use("/api/admin/bookings", adminBookingRoutes);
 app.use("/api/student-auth", studentAuthRoutes);
+app.use("/api/student/notifications", studentNotificationRoutes);
 // Start the backend server.
 app.listen(PORT, () => {
   console.log(`Server running at http://localhost:${PORT}`);
+  startNotificationWorker();
 });

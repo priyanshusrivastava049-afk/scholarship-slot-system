@@ -52,15 +52,14 @@ router.post("/request-otp", async (req, res) => {
       },
     });
 
-    const genericMessage =
-      "If the details match a registered student, an OTP will be sent to the registered email.";
 
-    if (!student) {
-      return res.status(200).json({
-        success: true,
-        message: genericMessage,
-      });
-    }
+   if (!student) {
+  return res.status(404).json({
+    success: false,
+    message:
+      "No student account found with these admission details. Please check your admission number and registered email, or contact the scholarship office.",
+  });
+}
 
     const existingOtp = await prisma.studentOtp.findUnique({
       where: { studentId: student.id },
@@ -73,7 +72,7 @@ router.post("/request-otp", async (req, res) => {
     ) {
       return res.status(200).json({
         success: true,
-        message: genericMessage,
+       message: "A verification code was recently sent. Please wait 60 seconds before requesting another one.",
       });
     }
 
@@ -112,10 +111,10 @@ router.post("/request-otp", async (req, res) => {
       });
     }
 
-    return res.status(200).json({
-      success: true,
-      message: genericMessage,
-    });
+   return res.status(200).json({
+  success: true,
+  message: "Verification code sent successfully to your registered email. Please check your inbox.",
+});
   } catch (error) {
     console.error("Student OTP request error:", error);
 
@@ -161,29 +160,35 @@ router.post("/verify-otp", async (req, res) => {
       },
     });
 
-    if (!student) {
-      return res.status(401).json({
-        success: false,
-        message: "Invalid or expired verification code.",
-      });
-    }
+  if (!student) {
+  return res.status(401).json({
+    success: false,
+    message:
+      "Student account not found. Please check your admission number and registered email.",
+  });
+}
 
     const otpRecord = await prisma.studentOtp.findUnique({
       where: { studentId: student.id },
     });
 
-    if (!otpRecord || otpRecord.expiresAt <= new Date()) {
-      if (otpRecord) {
-        await prisma.studentOtp.deleteMany({
-          where: { studentId: student.id },
-        });
-      }
+    if (!otpRecord) {
+  return res.status(401).json({
+    success: false,
+    message: "No active verification code found. Please request a new OTP.",
+  });
+}
 
-      return res.status(401).json({
-        success: false,
-        message: "Invalid or expired verification code.",
-      });
-    }
+if (otpRecord.expiresAt <= new Date()) {
+  await prisma.studentOtp.deleteMany({
+    where: { studentId: student.id },
+  });
+
+  return res.status(401).json({
+    success: false,
+    message: "Your verification code has expired. Please request a new OTP.",
+  });
+}
 
     if (otpRecord.attempts >= 5) {
       await prisma.studentOtp.deleteMany({
@@ -220,7 +225,7 @@ router.post("/verify-otp", async (req, res) => {
 
       return res.status(401).json({
         success: false,
-        message: "Invalid or expired verification code.",
+       message: "You have reached the maximum number of attempts. Please request a new OTP to log in.",
       });
     }
 
