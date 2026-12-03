@@ -8,14 +8,17 @@ const router = express.Router();
 // Get notifications belonging to the logged-in student.
 router.get("/", requireStudent, async (req, res) => {
   try {
-    const notifications = await prisma.studentNotification.findMany({
-      where: {
-        studentId: req.student.id,
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
+   const notifications = await prisma.studentNotification.findMany({
+  where: {
+    studentId: req.student.id,
+    scheduledAt: {
+      lte: new Date(),
+    },
+  },
+  orderBy: {
+    scheduledAt: "desc",
+  },
+});
 
     const unreadCount = notifications.filter(
       (notification) => notification.readAt === null

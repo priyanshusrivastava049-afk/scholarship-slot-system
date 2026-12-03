@@ -495,12 +495,18 @@ async function handleAllocateSlot() {
   </button>
 
   <button
-    type="button"
-    className={activeSection === "notifications" ? "active" : ""}
-    onClick={() => setActiveSection("notifications")}
-  >
-    Notifications
-  </button>
+  type="button"
+  className={activeSection === "notifications" ? "active" : ""}
+  onClick={() => setActiveSection("notifications")}
+>
+  <span>Notifications</span>
+
+  {unreadCount > 0 && (
+    <span className="notification-nav-badge">
+      {unreadCount > 9 ? "9+" : unreadCount}
+    </span>
+  )}
+</button>
 </nav>
 {!booking && !loading && !error && activeSection === "overview" && (
   <section className="student-welcome-card">

@@ -450,12 +450,19 @@ const handleEditSchedule = (schedule: Schedule) => {
 </td>
 
 <td>
-<button
-  className="schedule-edit-btn"
-  onClick={() => handleEditSchedule(schedule)}
->
-  Edit
-</button>
+  <button
+    className="schedule-edit-btn"
+    onClick={() => handleEditSchedule(schedule)}
+  >
+    Edit
+  </button>
+
+  <button
+    className="schedule-edit-btn"
+    onClick={() => handleToggleStatus(schedule)}
+  >
+    {schedule.isOpen ? "Close" : "Open"}
+  </button>
 </td>
             </tr>
           ))}
