@@ -19,7 +19,7 @@ import { startNotificationWorker } from "./workers/notificationWorker.js";
 import studentNotificationRoutes from "./routes/studentNotifications.js";
 
 const app = express();
-const PORT = 5000;
+const PORT = process.env.PORT || 5000;
 
 function generateBookingCode() {
   const year = new Date().getFullYear();
@@ -32,9 +32,14 @@ function generateBookingCode() {
   return `SCH-${year}-${characters}`;
 }
 // Allow our React frontend to communicate with this server.
+const allowedOrigins = [
+  "http://localhost:5173",
+  process.env.CLIENT_URL,
+].filter(Boolean);
+
 app.use(cors({
-  origin: "http://localhost:5173",
-  credentials: true
+  origin: allowedOrigins,
+  credentials: true,
 }));
 
 // Allow the server to read JSON request bodies.
