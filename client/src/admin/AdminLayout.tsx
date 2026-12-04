@@ -2,8 +2,7 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import "./AdminLayout.css";
-
-const API_URL = "http://localhost:5000";
+import API_URL from "../config";
 
 type Admin = {
   id: number;

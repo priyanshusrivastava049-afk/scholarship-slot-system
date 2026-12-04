@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Navigate } from "react-router-dom";
+import API_URL from "../config";
 
 type StudentRouteProps = {
   children: ReactNode;
@@ -16,7 +17,7 @@ export default function StudentRoute({ children }: StudentRouteProps) {
     async function checkStudentSession() {
       try {
         const response = await fetch(
-          "http://localhost:5000/api/student-auth/me",
+         `${API_URL}/api/student-auth/me`,
           {
             credentials: "include",
           }

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import "./AdminVenues.css";
 
-const API_URL = "http://localhost:5000";
+import API_URL from "../config";
 
 type Venue = {
   id: number;

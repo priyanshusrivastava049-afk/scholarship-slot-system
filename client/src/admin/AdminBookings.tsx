@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import "./AdminBookings.css";
 
-const API_URL = "http://localhost:5000";
+import API_URL from "../config";
 
 type Booking = {
   id: number;

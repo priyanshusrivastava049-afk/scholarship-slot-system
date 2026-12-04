@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import "./StudentLogin.css";
+import API_URL from "../config";
 
 export default function StudentLogin() {
   const navigate = useNavigate();
@@ -40,7 +41,7 @@ export default function StudentLogin() {
       setLoading(true);
 
       const response = await fetch(
-        "http://localhost:5000/api/student-auth/request-otp",
+        `${API_URL}/api/student-auth/request-otp`,
         {
           method: "POST",
           headers: {
@@ -87,7 +88,7 @@ export default function StudentLogin() {
       setLoading(true);
 
       const response = await fetch(
-        "http://localhost:5000/api/student-auth/verify-otp",
+       `${API_URL}/api/student-auth/verify-otp`,
         {
           method: "POST",
           headers: {

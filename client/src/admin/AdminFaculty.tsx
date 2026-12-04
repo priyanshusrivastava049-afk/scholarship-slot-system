@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
 
-const API_URL = "http://localhost:5000";
+import API_URL from "../config";
 
 type Faculty = {
   id: number;

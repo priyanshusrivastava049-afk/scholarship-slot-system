@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-
+import API_URL from "../config";
 type DashboardSection = "overview" | "booking" | "documents" | "notifications";
 import "../App.css";
 
@@ -191,7 +191,7 @@ useEffect(() => {
       setNotificationError("");
 
       const response = await fetch(
-        "http://localhost:5000/api/student/notifications",
+        `${API_URL}/api/student/notifications`,
         {
           credentials: "include",
           cache: "no-store",
@@ -226,7 +226,7 @@ useEffect(() => {
 async function markNotificationAsRead(notificationId: number) {
   try {
     const response = await fetch(
-      `http://localhost:5000/api/student/notifications/${notificationId}/read`,
+      `${API_URL}/api/student/notifications/${notificationId}/read`,
       {
         method: "PATCH",
         credentials: "include",
@@ -264,7 +264,7 @@ async function markNotificationAsRead(notificationId: number) {
         setError("");
 
       const response = await fetch(
-  "http://localhost:5000/api/bookings/me",
+  `${API_URL}/api/bookings/me`,
   {
     credentials: "include",
     cache: "no-store",
@@ -303,7 +303,7 @@ async function markNotificationAsRead(notificationId: number) {
   async function loadStudentProfile() {
     try {
       const response = await fetch(
-        "http://localhost:5000/api/student-auth/me",
+        `${API_URL}/api/student-auth/me`,
         {
           credentials: "include",
           cache: "no-store",
@@ -343,7 +343,7 @@ async function markNotificationAsRead(notificationId: number) {
     setLoggingOut(true);
 
     const response = await fetch(
-      "http://localhost:5000/api/student-auth/logout",
+      `${API_URL}/api/student-auth/logout`,
       {
         method: "POST",
         credentials: "include",
@@ -368,7 +368,7 @@ async function handleAllocateSlot() {
     setError("");
 
     const response = await fetch(
-      "http://localhost:5000/api/bookings",
+      `${API_URL}/api/bookings`,
       {
         method: "POST",
         credentials: "include",
@@ -387,7 +387,7 @@ async function handleAllocateSlot() {
 
     // Fetch the newly allocated booking.
     const bookingResponse = await fetch(
-      "http://localhost:5000/api/bookings/me",
+      `${API_URL}/api/bookings/me`,
       {
         credentials: "include",
         cache: "no-store",
