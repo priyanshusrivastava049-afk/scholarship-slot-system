@@ -4,9 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "nodemon index.js",
-    "start": "node index.js"
-  },
+  "dev": "nodemon index.js",
+  "start": "node index.js",
+  "build": "npm --prefix ../client ci && npm --prefix ../client run build"
+},
   "keywords": [],
   "author": "",
   "license": "ISC",
@@ -23,7 +24,8 @@
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.5.0",
     "nodemailer": "^10.6.1",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "resend": "^6.41.0"
   },
   "devDependencies": {
     "@types/cookie-parser": "^1.4.10",

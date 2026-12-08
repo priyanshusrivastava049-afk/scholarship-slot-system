@@ -1,20 +1,38 @@
-import nodemailer from "nodemailer";
+import { Resend } from "resend";
 
-function createTransporter() {
-  return nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-      user: process.env.GMAIL_USER,
-      pass: process.env.GMAIL_APP_PASSWORD,
-    },
+async function sendEmail({ to, subject, text, html }) {
+  if (!process.env.RESEND_API_KEY) {
+    throw new Error("RESEND_API_KEY is not configured.");
+  }
+
+  if (!process.env.RESEND_FROM_EMAIL) {
+    throw new Error("RESEND_FROM_EMAIL is not configured.");
+  }
+
+  const resend = new Resend(process.env.RESEND_API_KEY);
+
+  const { data, error } = await resend.emails.send({
+    from: process.env.RESEND_FROM_EMAIL,
+    to,
+    subject,
+    text,
+    html,
   });
+
+  if (error) {
+    throw new Error(`Resend email failed: ${error.message}`);
+  }
+
+  console.log("Email accepted by Resend:", {
+    id: data?.id,
+    to,
+  });
+
+  return data;
 }
 
 export async function sendOtpEmail(to, otp) {
-  const transporter = createTransporter();
-
-  await transporter.sendMail({
-    from: `"Scholarship Slot System" <${process.env.GMAIL_USER}>`,
+  await sendEmail({
     to,
     subject: "Your Student Login OTP",
 
@@ -56,7 +74,6 @@ export async function sendBookingNotificationEmail(
   notification,
   booking
 ) {
-  const transporter = createTransporter();
 
   const startAt = new Date(booking.slot.startAt);
   const endAt = new Date(booking.slot.endAt);
@@ -133,18 +150,10 @@ Scholarship Slot System
     </div>
   `;
 
- const info = await transporter.sendMail({
-  from: `"Scholarship Slot System" <${process.env.GMAIL_USER}>`,
+ await sendEmail({
   to,
   subject,
   text,
   html,
-});
-
-console.log("Email delivery response:", {
-  messageId: info.messageId,
-  accepted: info.accepted,
-  rejected: info.rejected,
-  response: info.response,
 });
 }
