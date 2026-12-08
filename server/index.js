@@ -1,5 +1,7 @@
 
 import express from "express";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import cors from "cors";
 import prisma from "./lib/prisma.js";
 import cookieParser from "cookie-parser";
@@ -505,8 +507,31 @@ app.use("/api/admin/overview", adminOverviewRoutes);
 app.use("/api/admin/bookings", adminBookingRoutes);
 app.use("/api/student-auth", studentAuthRoutes);
 app.use("/api/student/notifications", studentNotificationRoutes);
+
+// Serve the React frontend.
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const clientDistPath = path.resolve(__dirname, "../client/dist");
+
+// Return JSON for unknown API routes.
+app.use("/api", (req, res) => {
+  res.status(404).json({
+    success: false,
+    message: "API route not found.",
+  });
+});
+
+// Serve the React frontend.
+app.use(express.static(clientDistPath));
+
+// Handle React routes.
+app.get("/{*splat}", (req, res) => {
+  res.sendFile(path.join(clientDistPath, "index.html"));
+});
+
 // Start the backend server.
 app.listen(PORT, () => {
-  console.log(`Server running at http://localhost:${PORT}`);
+  console.log(`Server running on port ${PORT}`);
   startNotificationWorker();
 });
