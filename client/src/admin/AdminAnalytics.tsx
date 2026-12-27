@@ -1,4 +1,3 @@
-
 import {
   ResponsiveContainer,
   PieChart,
@@ -36,7 +35,7 @@ type Props = {
   overview: Overview;
 };
 
-const CHART_COLORS = ["#477A58", "#DCE5DE"];
+const CHART_COLORS = ["#1b2e4b", "#e8dfc9"];
 
 export default function AdminAnalytics({ overview }: Props) {
   const utilizationData = [
@@ -57,11 +56,13 @@ export default function AdminAnalytics({ overview }: Props) {
   );
 
   return (
-    <section style={styles.container}>
+    <section style={styles.container} aria-labelledby="analytics-heading">
       <div style={styles.heading}>
-        <h2 style={styles.title}>Analytics</h2>
+        <h2 id="analytics-heading" style={styles.title}>
+          Analytics
+        </h2>
         <p style={styles.description}>
-          Understand scholarship slot allocation and schedule activity.
+          Track scholarship slot utilization and schedule distribution.
         </p>
       </div>
 
@@ -70,7 +71,7 @@ export default function AdminAnalytics({ overview }: Props) {
         <div style={styles.chartCard}>
           <h3 style={styles.cardTitle}>Slot Utilization</h3>
           <p style={styles.cardDescription}>
-            Allocated places compared with total scheduled capacity.
+            Allocated seats compared with total scheduled capacity.
           </p>
 
           {hasCapacity ? (
@@ -99,9 +100,10 @@ export default function AdminAnalytics({ overview }: Props) {
 
                     <Tooltip
                       formatter={(value) => [
-                        `${value} places`,
+                        `${value} seats`,
                         "Capacity",
                       ]}
+                      contentStyle={styles.tooltip}
                     />
 
                     <Legend verticalAlign="bottom" />
@@ -109,26 +111,26 @@ export default function AdminAnalytics({ overview }: Props) {
                 </ResponsiveContainer>
 
                 <div style={styles.donutCenter}>
-                  <strong>
+                  <strong style={styles.donutPercent}>
                     {overview.slotUtilization.percentage}%
                   </strong>
-                  <span>Utilized</span>
+                  <span style={styles.donutSub}>Utilized</span>
                 </div>
               </div>
 
               <div style={styles.chartSummary}>
                 <div>
-                  <span style={styles.summaryLabel}>
-                    Allocated places
-                  </span>
-                  <strong>{overview.slotUtilization.used}</strong>
+                  <span style={styles.summaryLabel}>Allocated seats</span>
+                  <strong style={styles.summaryValue}>
+                    {overview.slotUtilization.used}
+                  </strong>
                 </div>
 
                 <div>
-                  <span style={styles.summaryLabel}>
-                    Remaining places
-                  </span>
-                  <strong>{overview.slotUtilization.remaining}</strong>
+                  <span style={styles.summaryLabel}>Remaining seats</span>
+                  <strong style={styles.summaryValue}>
+                    {overview.slotUtilization.remaining}
+                  </strong>
                 </div>
               </div>
             </>
@@ -161,6 +163,7 @@ export default function AdminAnalytics({ overview }: Props) {
                   <CartesianGrid
                     strokeDasharray="3 3"
                     vertical={false}
+                    stroke="#ece7dc"
                   />
 
                   <XAxis
@@ -168,13 +171,13 @@ export default function AdminAnalytics({ overview }: Props) {
                     angle={-20}
                     textAnchor="end"
                     interval={0}
-                    tick={{ fontSize: 11 }}
+                    tick={{ fontSize: 11, fill: "#5c6675" }}
                     height={65}
                   />
 
                   <YAxis
                     allowDecimals={false}
-                    tick={{ fontSize: 12 }}
+                    tick={{ fontSize: 12, fill: "#5c6675" }}
                   />
 
                   <Tooltip
@@ -182,14 +185,15 @@ export default function AdminAnalytics({ overview }: Props) {
                       `${value} schedules`,
                       "Count",
                     ]}
+                    contentStyle={styles.tooltip}
                   />
 
                   <Bar
                     dataKey="value"
                     name="Schedules"
-                    fill="#477A58"
-                    radius={[5, 5, 0, 0]}
-                    maxBarSize={65}
+                    fill="#1b2e4b"
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={60}
                   />
                 </BarChart>
               </ResponsiveContainer>
@@ -207,19 +211,20 @@ export default function AdminAnalytics({ overview }: Props) {
 
 const styles: Record<string, React.CSSProperties> = {
   container: {
-    marginTop: 36,
-    marginBottom: 32,
+    marginTop: 4,
+    marginBottom: 16,
   },
   heading: {
-    marginBottom: 20,
+    marginBottom: 18,
   },
   title: {
-    fontSize: 22,
-    margin: "0 0 8px",
-    color: "#263B30",
+    fontSize: 20,
+    fontWeight: 700,
+    margin: "0 0 6px",
+    color: "#1b2e4b",
   },
   description: {
-    color: "#68736D",
+    color: "#5c6675",
     fontSize: 14,
     margin: 0,
   },
@@ -230,61 +235,85 @@ const styles: Record<string, React.CSSProperties> = {
   },
   chartCard: {
     minWidth: 0,
-    padding: 22,
-    background: "#FFFFFF",
-    border: "1px solid #DCE4DD",
-    borderRadius: 6,
+    padding: 24,
+    background: "#ffffff",
+    border: "1px solid #e4dfd4",
+    borderRadius: 10,
+    boxShadow: "0 2px 6px rgba(27, 46, 75, 0.05)",
   },
   cardTitle: {
-    fontSize: 17,
-    color: "#263B30",
-    margin: "0 0 8px",
+    fontSize: 16,
+    fontWeight: 700,
+    color: "#1b2e4b",
+    margin: "0 0 6px",
   },
   cardDescription: {
-    color: "#68736D",
+    color: "#5c6675",
     fontSize: 13,
     lineHeight: 1.5,
     margin: "0 0 16px",
   },
   donutWrapper: {
     width: "100%",
-    height: 280,
+    height: 270,
     position: "relative",
   },
   donutCenter: {
     position: "absolute",
-    top: "42%",
+    top: "43%",
     left: "50%",
     transform: "translate(-50%, -50%)",
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
     pointerEvents: "none",
-    color: "#263B30",
+    color: "#1b2e4b",
+  },
+  donutPercent: {
+    fontSize: 26,
+    fontWeight: 700,
+    fontVariantNumeric: "tabular-nums",
+  },
+  donutSub: {
+    fontSize: 12,
+    color: "#8a6116",
+    fontWeight: 600,
   },
   barWrapper: {
     width: "100%",
-    height: 300,
+    height: 290,
   },
   chartSummary: {
     display: "flex",
     justifyContent: "space-around",
     gap: 16,
-    borderTop: "1px solid #E5EAE6",
+    borderTop: "1px solid #ece7dc",
     paddingTop: 16,
+    textAlign: "center",
   },
   summaryLabel: {
     display: "block",
-    color: "#68736D",
+    color: "#5c6675",
     fontSize: 12,
-    marginBottom: 6,
+    marginBottom: 4,
+  },
+  summaryValue: {
+    color: "#1b2e4b",
+    fontSize: 18,
+    fontVariantNumeric: "tabular-nums",
   },
   emptyState: {
     minHeight: 200,
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    color: "#68736D",
+    color: "#5c6675",
     fontSize: 14,
+  },
+  tooltip: {
+    borderRadius: 8,
+    border: "1px solid #e4dfd4",
+    boxShadow: "0 6px 18px rgba(27, 46, 75, 0.08)",
+    fontSize: 13,
   },
 };

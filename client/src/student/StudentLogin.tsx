@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import "./StudentLogin.css";
 import API_URL from "../config";
 
@@ -182,10 +182,21 @@ export default function StudentLogin() {
   }
 
   return (
-    <div className="student-login-page">
+    <main className="student-login-page">
       <div className="student-login-card">
-        <h1>Scholarship Slot System</h1>
-        <p>Student Portal Login</p>
+        <div className="student-login-brand">
+          <div className="student-login-mark" aria-hidden="true">
+            S
+          </div>
+          <div>
+            <p className="student-login-eyebrow">SCHOLARSHIP VERIFICATION</p>
+            <h1>Student Portal</h1>
+          </div>
+        </div>
+        <p className="student-login-subtitle">
+          Sign in with your admission number and registered email to receive a
+          one-time verification code.
+        </p>
 
         {stage === "details" && (
           <form onSubmit={handleRequestOtp}>
@@ -216,7 +227,7 @@ export default function StudentLogin() {
             </div>
 
             <button type="submit" disabled={loading}>
-              {loading ? "Sending OTP..." : "Send OTP"}
+              {loading ? "Sending OTP..." : "Send Verification Code"}
             </button>
           </form>
         )}
@@ -239,13 +250,13 @@ export default function StudentLogin() {
                 onChange={(e) =>
                   setOtp(e.target.value.replace(/\D/g, ""))
                 }
-                placeholder="Enter OTP received by email"
+                placeholder="6-digit code"
                 required
               />
             </div>
 
             <button type="submit" disabled={loading || resending}>
-              {loading ? "Verifying..." : "Verify OTP"}
+              {loading ? "Verifying..." : "Verify & Sign In"}
             </button>
 
             <div className="login-secondary-actions">
@@ -278,9 +289,24 @@ export default function StudentLogin() {
           </form>
         )}
 
-        {error && <p className="login-error">{error}</p>}
-        {message && <p className="login-message">{message}</p>}
+        {error && (
+          <p role="alert" className="login-error">
+            {error}
+          </p>
+        )}
+        {message && (
+          <p role="status" className="login-message">
+            {message}
+          </p>
+        )}
+
+        <div className="student-login-footer">
+          <span>Need help? Contact the scholarship office.</span>
+          <Link to="/admin/login" className="student-login-admin-link">
+            Admin sign in →
+          </Link>
+        </div>
       </div>
-    </div>
+    </main>
   );
 }

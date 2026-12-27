@@ -1,16 +1,8 @@
-
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import AdminAnalytics from "./AdminAnalytics";
-
+import type { AdminOutletContext } from "./AdminLayout";
 import API_URL from "../config";
-
-type Admin = {
-  id: number;
-  fullName: string;
-  email: string;
-  isActive: boolean;
-};
 
 type Overview = {
   totalStudents: number;
@@ -32,64 +24,21 @@ type Overview = {
     value: number;
   }[];
 };
+
 export default function AdminDashboard() {
-  const navigate = useNavigate();
-  const [admin, setAdmin] = useState<Admin | null>(null);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const { admin } = useOutletContext<AdminOutletContext>();
   const [overview, setOverview] = useState<Overview | null>(null);
-const [overviewLoading, setOverviewLoading] = useState(true);
-const [overviewError, setOverviewError] = useState("");
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadAdmin() {
-      try {
-        const response = await fetch(`${API_URL}/api/admin/me`, {
-          credentials: "include",
-        });
-
-        if (!response.ok) {
-          navigate("/admin/login", { replace: true });
-          return;
-        }
-
-        const data = await response.json();
-
-        if (!cancelled) {
-          setAdmin(data.admin);
-        }
-      } catch {
-        if (!cancelled) {
-          setError("Cannot connect to the backend server.");
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    }
-
-    loadAdmin();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [navigate]);
-
+  const [overviewLoading, setOverviewLoading] = useState(true);
+  const [overviewError, setOverviewError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
 
     async function loadOverview() {
       try {
-        const response = await fetch(
-          `${API_URL}/api/admin/overview`,
-          {
-            credentials: "include",
-          }
-        );
+        const response = await fetch(`${API_URL}/api/admin/overview`, {
+          credentials: "include",
+        });
 
         const data = await response.json();
 
@@ -124,160 +73,86 @@ const [overviewError, setOverviewError] = useState("");
     };
   }, []);
 
-  async function handleLogout() {
-    try {
-      await fetch(`${API_URL}/api/admin/logout`, {
-        method: "POST",
-        credentials: "include",
-      });
-    } finally {
-      navigate("/admin/login", { replace: true });
-    }
-  }
-
-  if (loading) {
-    return <main style={styles.page}>Checking admin session...</main>;
-  }
-
-  if (error) {
-    return <main style={styles.page}>{error}</main>;
-  }
-
-  if (!admin) {
-    return <main style={styles.page}>Redirecting to sign in...</main>;
-  }
-
   return (
-    <main style={styles.page}>
-      <header style={styles.header}>
+    <div className="admin-overview-page">
+      <header className="admin-overview-hero">
         <div>
-          <p style={styles.eyebrow}>SCHOLARSHIP ADMINISTRATION</p>
-          <h1>Admin dashboard</h1>
-          <p>Welcome, {admin.fullName}</p>
+          <p className="admin-overview-eyebrow">SCHOLARSHIP ADMINISTRATION</p>
+          <h1>Welcome back, {admin.fullName}</h1>
+          <p>
+            Monitor student registrations, verification slot utilization, and
+            upcoming schedules from one workspace.
+          </p>
         </div>
-        <button onClick={handleLogout} style={styles.logout}>
-          Log out
-        </button>
+
+        <div className="admin-quick-actions">
+          <Link to="/admin/schedules" className="admin-hero-btn-primary">
+            + Manage Schedules
+          </Link>
+          <Link to="/admin/students" className="admin-hero-btn-secondary">
+            Students
+          </Link>
+          <Link to="/admin/bookings" className="admin-hero-btn-secondary">
+            Bookings
+          </Link>
+        </div>
       </header>
 
+      <section aria-labelledby="overview-heading">
+        <div className="admin-section-heading">
+          <h2 id="overview-heading">Overview</h2>
+          <p>A real-time summary of scholarship verification activity.</p>
+        </div>
 
-<section style={styles.analytics}>
-  <h2>Overview</h2>
-  <p style={styles.analyticsDescription}>
-    A summary of scholarship verification activity.
-  </p>
+        {overviewLoading ? (
+          <div className="admin-skeleton-grid" aria-label="Loading analytics">
+            <div className="admin-skeleton-card" />
+            <div className="admin-skeleton-card" />
+            <div className="admin-skeleton-card" />
+            <div className="admin-skeleton-card" />
+          </div>
+        ) : overviewError ? (
+          <p role="alert" className="admin-inline-error">
+            {overviewError}
+          </p>
+        ) : overview ? (
+          <div className="admin-kpi-grid">
+            <article className="admin-kpi-card">
+              <p className="admin-kpi-label">Total Students</p>
+              <p className="admin-kpi-value">{overview.totalStudents}</p>
+              <p className="admin-kpi-sub">Registered in portal</p>
+            </article>
 
-  {overviewLoading ? (
-    <p>Loading analytics...</p>
-  ) : overviewError ? (
-    <p style={{ color: "#b42318" }}>{overviewError}</p>
-  ) : overview ? (
-    <div style={styles.overviewGrid}>
-      <div style={styles.statCard}>
-        <p style={styles.statLabel}>Total Students</p>
-        <h2 style={styles.statValue}>{overview.totalStudents}</h2>
-      </div>
+            <article className="admin-kpi-card">
+              <p className="admin-kpi-label">Confirmed Bookings</p>
+              <p className="admin-kpi-value">{overview.confirmedBookings}</p>
+              <p className="admin-kpi-sub">
+                {overview.slotUtilization.percentage}% seat utilization
+              </p>
+            </article>
 
-      <div style={styles.statCard}>
-        <p style={styles.statLabel}>Confirmed Bookings</p>
-        <h2 style={styles.statValue}>
-          {overview.confirmedBookings}
-        </h2>
-      </div>
+            <article className="admin-kpi-card">
+              <p className="admin-kpi-label">Upcoming Slots</p>
+              <p className="admin-kpi-value">{overview.upcomingSlots}</p>
+              <p className="admin-kpi-sub">Scheduled sessions</p>
+            </article>
 
-      <div style={styles.statCard}>
-        <p style={styles.statLabel}>Upcoming Slots</p>
-        <h2 style={styles.statValue}>{overview.upcomingSlots}</h2>
-      </div>
+            <article className="admin-kpi-card">
+              <p className="admin-kpi-label">Available Capacity</p>
+              <p className="admin-kpi-value">{overview.availableCapacity}</p>
+              <p className="admin-kpi-sub">
+                of {overview.totalScheduledCapacity} total seats
+              </p>
+            </article>
+          </div>
+        ) : (
+          <p>No analytics data available.</p>
+        )}
+      </section>
 
-      <div style={styles.statCard}>
-        <p style={styles.statLabel}>Available Capacity</p>
-        <h2 style={styles.statValue}>
-          {overview.availableCapacity}
-        </h2>
-      </div>
+      {!overviewLoading && !overviewError && overview && (
+        <AdminAnalytics overview={overview} />
+      )}
     </div>
-  ) : (
-    <p>No analytics data available.</p>
-  )}
-</section>
-
-{!overviewLoading && !overviewError && overview && (
-  <AdminAnalytics overview={overview} />
-)}
-      
-    </main>
   );
 }
-
-const styles: Record<string, React.CSSProperties> = {
-  page: {
-    minHeight: "100vh",
-    padding: "32px max(20px, 6vw)",
-    boxSizing: "border-box",
-    background: "#f3f5f9",
-    color: "#18233b",
-    fontFamily: "Arial, sans-serif",
-  },
-  header: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 16,
-    marginBottom: 28,
-  },
-  eyebrow: {
-    color: "#5265a8",
-    fontSize: 12,
-    fontWeight: 700,
-    letterSpacing: 1.5,
-  },
-  card: {
-    maxWidth: 760,
-    marginBottom: 20,
-    padding: 24,
-    borderRadius: 14,
-    background: "#fff",
-    boxShadow: "0 6px 24px rgba(20, 35, 60, 0.05)",
-  },
-  logout: {
-    padding: "10px 16px",
-    border: "1px solid #d5dae5",
-    borderRadius: 8,
-    background: "#fff",
-    cursor: "pointer",
-  },
-
-  analytics: {
-    marginBottom: 28,
-  },
-  analyticsDescription: {
-    color: "#68736d",
-    marginTop: -8,
-    marginBottom: 20,
-  },
-  overviewGrid: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-    gap: 18,
-  },
-  statCard: {
-    padding: 22,
-    background: "#ffffff",
-    border: "1px solid #dce4dd",
-    borderRadius: 6,
-    boxShadow: "0 2px 8px rgba(20, 35, 30, 0.04)",
-  },
-  statLabel: {
-    color: "#68736d",
-    fontSize: 14,
-    margin: 0,
-  },
-  statValue: {
-    color: "#245b3c",
-    fontSize: 32,
-    margin: "12px 0 0",
-  },
-
-};

@@ -45,7 +45,14 @@ export default function StudentRoute({ children }: StudentRouteProps) {
   }, []);
 
   if (status === "checking") {
-    return <div>Checking student login...</div>;
+    return (
+      <div className="admin-status" role="status" aria-live="polite">
+        <div className="admin-status-card">
+          <div className="admin-status-spinner" aria-hidden="true" />
+          <p>Verifying student session…</p>
+        </div>
+      </div>
+    );
   }
 
   if (status === "unauthenticated") {

@@ -424,183 +424,281 @@ async function handleAllocateSlot() {
 
   return (
     <main className="app">
-      <header className="page-header">
-        <div className="portal-brand">
-          <div className="brand-mark">S</div>
-          <div>
-            <p className="eyebrow">COLLEGE SCHOLARSHIP PORTAL</p>
-            <p className="brand-name">Scholarship Verification System</p>
-          </div>
-        </div>
+      <a className="skip-link" href="#student-main-content">
+        Skip to main content
+      </a>
 
-        <div className="header-divider"></div>
-
-        <div className="welcome-section">
-          <div>
-            <p className="eyebrow">STUDENT PORTAL</p>
-            <h1>Scholarship Verification</h1>
-            <p className="subtitle">
-              Manage your verification booking and prepare your documents.
-            </p>
+      <header className="page-header no-print">
+        <div className="student-topbar">
+          <div className="portal-brand">
+            <div className="brand-mark" aria-hidden="true">
+              S
+            </div>
+            <div>
+              <p className="eyebrow">COLLEGE SCHOLARSHIP PORTAL</p>
+              <p className="brand-name">Scholarship Verification System</p>
+            </div>
           </div>
 
-         <div className="student-header-profile">
-  {studentLoading ? (
-    <span>Loading profile...</span>
-  ) : student ? (
-    <>
-      <strong>{student.fullName}</strong>
-      <span>{student.admissionNo}</span>
-      <span>{student.email}</span>
-    </>
-  ) : (
-    <span>Student Access</span>
-  )}
-</div>
-    <button
-  type="button"
-  className="student-logout-button"
-  onClick={handleLogout}
-  disabled={loggingOut}
->
-  {loggingOut ? "Logging out..." : "Logout"}
-</button>
+          <div className="student-topbar-right">
+            <div className="student-header-profile">
+              {studentLoading ? (
+                <span>Loading profile...</span>
+              ) : student ? (
+                <>
+                  <strong>{student.fullName}</strong>
+                  <span>{student.admissionNo}</span>
+                  <span>{student.email}</span>
+                </>
+              ) : (
+                <span>Student Access</span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="student-logout-button"
+              onClick={handleLogout}
+              disabled={loggingOut}
+            >
+              {loggingOut ? "Signing out..." : "Sign out"}
+            </button>
+          </div>
         </div>
       </header>
 
-
-<nav className="student-dashboard-nav no-print" aria-label="Student dashboard navigation">
-  <button
-    type="button"
-    className={activeSection === "overview" ? "active" : ""}
-    onClick={() => setActiveSection("overview")}
-  >
-    Overview
-  </button>
-
-  <button
-    type="button"
-    className={activeSection === "booking" ? "active" : ""}
-    onClick={() => setActiveSection("booking")}
-  >
-   {booking ? "My Booking" : "Book a Slot"}
-  </button>
-
-  <button
-    type="button"
-    className={activeSection === "documents" ? "active" : ""}
-    onClick={() => setActiveSection("documents")}
-  >
-    Documents Requied
-  </button>
-
-  <button
-  type="button"
-  className={activeSection === "notifications" ? "active" : ""}
-  onClick={() => setActiveSection("notifications")}
->
-  <span>Notifications</span>
-
-  {unreadCount > 0 && (
-    <span className="notification-nav-badge">
-      {unreadCount > 9 ? "9+" : unreadCount}
-    </span>
-  )}
-</button>
-</nav>
-{!booking && !loading && !error && activeSection === "overview" && (
-  <section className="student-welcome-card">
-    <p className="eyebrow">STUDENT DASHBOARD</p>
-    <h2>Welcome, {student?.fullName || "Student"}</h2>
-
-    <h3>No active booking found</h3>
-
-    <p>
-      Your scholarship verification slot has not been allocated yet.
-      Once a booking is confirmed, your verification date, time,
-      venue and booking reference will appear here.
-    </p>
-
-    <p>
-      If you believe you should already have a booking, please
-      contact the college administration.
-    </p>
-  </section>
-)}
-{activeSection === "booking" && !booking && (
-  <section className="booking-card">
-    <div className="booking-header">
-      <div>
-        <p className="eyebrow">SLOT ALLOCATION</p>
-        <h2>Book Your Verification Slot</h2>
-      </div>
-    </div>
-
-    <div className="notice">
-      <strong>Automatic Slot Allocation</strong>
-      <p>
-        Your verification slot will be automatically assigned
-        based on the earliest available schedule and remaining
-        capacity. You cannot select a date, time or venue.
-      </p>
-    </div>
-
-    {error && (
-      <p className="error-message">{error}</p>
-    )}
-
-    <div className="document-actions no-print">
-      <button
-        type="button"
-        className="print-button"
-        onClick={handleAllocateSlot}
-        disabled={allocating}
+      <nav
+        className="student-dashboard-nav no-print"
+        role="tablist"
+        aria-label="Student dashboard navigation"
       >
-        {allocating ? "Allocating Slot..." : "Allocate My Slot"}
-      </button>
-    </div>
-  </section>
-)}
+        <button
+          id="tab-overview"
+          type="button"
+          role="tab"
+          aria-selected={activeSection === "overview"}
+          aria-controls="panel-overview"
+          className={activeSection === "overview" ? "active" : ""}
+          onClick={() => setActiveSection("overview")}
+        >
+          Overview
+        </button>
 
-      {booking && (
-        <>
-         {activeSection === "overview" && (
-  <section className="student-overview-card">
-  <div>
-    <p className="eyebrow">STUDENT DASHBOARD</p>
-    <h2>Welcome, {booking.student.fullName}</h2>
-    <p>
-      Admission Number: {booking.student.admissionNo}
-    </p>
-  </div>
+        <button
+          id="tab-booking"
+          type="button"
+          role="tab"
+          aria-selected={activeSection === "booking"}
+          aria-controls="panel-booking"
+          className={activeSection === "booking" ? "active" : ""}
+          onClick={() => setActiveSection("booking")}
+        >
+          {booking ? "My Booking" : "Book a Slot"}
+        </button>
 
-  <div className="overview-booking-status">
-    <span>Booking Status</span>
-    <strong className={`booking-status-${booking.status.toLowerCase()}`}>
-  {booking.status}
-</strong>
-  </div>
+        <button
+          id="tab-documents"
+          type="button"
+          role="tab"
+          aria-selected={activeSection === "documents"}
+          aria-controls="panel-documents"
+          className={activeSection === "documents" ? "active" : ""}
+          onClick={() => setActiveSection("documents")}
+        >
+          Documents Required
+        </button>
 
-  <div className="overview-details">
-    <div>
-      <span>Verification Date</span>
-      <strong>{formatDate(booking.slot.startAt)}</strong>
-    </div>
+        <button
+          id="tab-notifications"
+          type="button"
+          role="tab"
+          aria-selected={activeSection === "notifications"}
+          aria-controls="panel-notifications"
+          className={activeSection === "notifications" ? "active" : ""}
+          onClick={() => setActiveSection("notifications")}
+        >
+          <span>Notifications</span>
 
-    <div>
-      <span>Verification Time</span>
-      <strong>{formatTime(booking.slot.startAt)}</strong>
-    </div>
+          {unreadCount > 0 && (
+            <span className="notification-nav-badge">
+              {unreadCount > 9 ? "9+" : unreadCount}
+            </span>
+          )}
+        </button>
+      </nav>
 
-    <div>
-      <span>Verification Venue</span>
-      <strong>{booking.slot.venue.name}</strong>
-    </div>
-  </div>
-  </section>
-)}
-{activeSection === "booking" && (
-  <section className="booking-card">
+      <div id="student-main-content" tabIndex={-1}>
+        {!booking && !loading && !error && activeSection === "overview" && (
+          <section
+            id="panel-overview"
+            role="tabpanel"
+            aria-labelledby="tab-overview"
+            className="student-welcome-card"
+          >
+            <p className="eyebrow">STUDENT DASHBOARD</p>
+            <h2>Welcome, {student?.fullName || "Student"}</h2>
+
+            <h3>No active booking found</h3>
+
+            <p>
+              Your scholarship verification slot has not been allocated yet.
+              Once you book a slot, your verification date, time, venue, and
+              booking reference will appear here.
+            </p>
+
+            <p>
+              You can allocate your slot now or review the required document
+              checklist before your appointment.
+            </p>
+
+            <div className="student-welcome-actions no-print">
+              <button
+                type="button"
+                className="print-button"
+                onClick={() => setActiveSection("booking")}
+              >
+                Book Your Verification Slot →
+              </button>
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => setActiveSection("documents")}
+              >
+                View Document Checklist
+              </button>
+            </div>
+          </section>
+        )}
+
+        {activeSection === "booking" && !booking && (
+          <section
+            id="panel-booking"
+            role="tabpanel"
+            aria-labelledby="tab-booking"
+            className="booking-card"
+          >
+            <div className="booking-header">
+              <div>
+                <p className="eyebrow">SLOT ALLOCATION</p>
+                <h2>Book Your Verification Slot</h2>
+              </div>
+            </div>
+
+            <div className="notice">
+              <strong>Automatic Slot Allocation</strong>
+              <p>
+                Your verification slot will be automatically assigned based on
+                the earliest available schedule and remaining capacity. You
+                cannot select a date, time, or venue manually.
+              </p>
+            </div>
+
+            {error && (
+              <p role="alert" className="error-message">
+                {error}
+              </p>
+            )}
+
+            <div className="document-actions no-print">
+              <button
+                type="button"
+                className="print-button"
+                onClick={handleAllocateSlot}
+                disabled={allocating}
+              >
+                {allocating ? "Allocating Slot..." : "Allocate My Slot"}
+              </button>
+            </div>
+          </section>
+        )}
+
+        {booking && (
+          <>
+            {activeSection === "overview" && (
+              <section
+                id="panel-overview"
+                role="tabpanel"
+                aria-labelledby="tab-overview"
+                className="student-overview-stack"
+              >
+                <div className="student-hero-banner">
+                  <div>
+                    <p className="student-hero-eyebrow">CONFIRMED VERIFICATION SLOT</p>
+                    <h2>
+                      {formatDate(booking.slot.startAt)} ·{" "}
+                      {formatTime(booking.slot.startAt)} –{" "}
+                      {formatTime(booking.slot.endAt)} IST
+                    </h2>
+                    <p className="student-hero-sub">
+                      {booking.slot.venue.name}, {booking.slot.venue.building} ·
+                      Assigned to {booking.slot.faculty.fullName}
+                    </p>
+                  </div>
+
+                  <div className="student-hero-actions no-print">
+                    <span className="student-hero-code">
+                      {booking.bookingCode}
+                    </span>
+                    <button
+                      type="button"
+                      className="student-hero-btn"
+                      onClick={() => setActiveSection("booking")}
+                    >
+                      View Confirmation Slip
+                    </button>
+                  </div>
+                </div>
+
+                <div className="student-overview-card">
+                  <div className="student-overview-top">
+                    <div>
+                      <p className="eyebrow">STUDENT DASHBOARD</p>
+                      <h2>Welcome, {booking.student.fullName}</h2>
+                      <p>Admission Number: {booking.student.admissionNo}</p>
+                    </div>
+
+                    <div className="overview-booking-status">
+                      <span>Booking Status</span>
+                      <strong
+                        className={`booking-status-${booking.status.toLowerCase()}`}
+                      >
+                        {booking.status}
+                      </strong>
+                    </div>
+                  </div>
+
+                  <div className="overview-details">
+                    <div>
+                      <span>Verification Date</span>
+                      <strong>{formatDate(booking.slot.startAt)}</strong>
+                    </div>
+
+                    <div>
+                      <span>Verification Time</span>
+                      <strong>
+                        {formatTime(booking.slot.startAt)} –{" "}
+                        {formatTime(booking.slot.endAt)} IST
+                      </strong>
+                    </div>
+
+                    <div>
+                      <span>Verification Venue</span>
+                      <strong>
+                        {booking.slot.venue.name} ({booking.slot.venue.building})
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {activeSection === "booking" && (
+              <section
+                id="panel-booking"
+                role="tabpanel"
+                aria-labelledby="tab-booking"
+                className="booking-card"
+              >
             <div className="booking-header">
               <div>
                 <p className="eyebrow">CONFIRMATION SLIP</p>
@@ -671,8 +769,13 @@ async function handleAllocateSlot() {
 )}
   </>
 )}
-{activeSection === "documents" && (
-          <section className="documents-card">
+        {activeSection === "documents" && (
+          <section
+            id="panel-documents"
+            role="tabpanel"
+            aria-labelledby="tab-documents"
+            className="documents-card"
+          >
             <div className="documents-header">
               <div>
                 <p className="eyebrow">DOCUMENT PREPARATION</p>
@@ -689,6 +792,21 @@ async function handleAllocateSlot() {
                 </strong>
                 <span>checked</span>
               </div>
+            </div>
+
+            <div className="checklist-progress-bar no-print" aria-hidden="true">
+              <div
+                className="checklist-progress-fill"
+                style={{
+                  width: `${
+                    applicableDocuments.length > 0
+                      ? Math.round(
+                          (checkedCount / applicableDocuments.length) * 100
+                        )
+                      : 0
+                  }%`,
+                }}
+              />
             </div>
 
             <div className="applicant-options no-print">
@@ -765,8 +883,13 @@ async function handleAllocateSlot() {
           </section>
 )}
 
-{activeSection === "notifications" && (
-  <section className="student-notifications-card">
+        {activeSection === "notifications" && (
+          <section
+            id="panel-notifications"
+            role="tabpanel"
+            aria-labelledby="tab-notifications"
+            className="student-notifications-card"
+          >
     <div className="documents-header">
       <div>
         <p className="eyebrow">STUDENT UPDATES</p>
@@ -840,6 +963,8 @@ async function handleAllocateSlot() {
 )}
 
 
+
+      </div>
 
       <footer className="page-footer">
         Scholarship Slot Allocation System
