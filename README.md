@@ -1,89 +1,101 @@
 # College Scholarship Slot Allocation System
 
-A web-based application designed to simplify scholarship document verification through automatic appointment allocation, centralized schedule management, and digital booking slips.
+A full-stack web application designed to streamline college scholarship document verification through **email OTP student authentication**, **automatic capacity-aware slot allocation**, **centralized admin scheduling & analytics**, and **printable verification slips**.
 
-**Project Status:** Under Development
+---
 
-## About the Project
+## Live Deployment
 
-During scholarship verification periods, students may face long queues, confusion about required documents, and uncertainty about when and where their documents will be verified.
+- **Live Website:** https://scholarship-slot-system-backend.onrender.com
+- **Student Portal (OTP Login):** https://scholarship-slot-system-backend.onrender.com/student/login
+- **Admin Portal:** https://scholarship-slot-system-backend.onrender.com/admin/login
+- **API Health Check:** https://scholarship-slot-system-backend.onrender.com/api/health
 
-The College Scholarship Slot Allocation System aims to solve these problems by automatically assigning students to available verification slots and providing clear booking information before their verification day.
+> **Status:** Live on Render (unified Node.js + React deployment backed by Neon PostgreSQL)
 
-The application also provides a dedicated admin portal for authorized college staff to manage verification venues, faculty members, and schedules.
+---
 
-## Features
+## Key Features
 
 ### Student Portal
-- View scholarship verification booking details.
-- Check the assigned date, time, venue, and faculty member.
-- Access a scholarship document checklist.
-- Print a booking slip for verification day.
-- Receive an automatically allocated slot without choosing a preferred time.
+- **Email OTP Authentication:** Students registered by the admin sign in using their admission number and registered email to receive a 6-digit OTP (5-minute expiry, 60-second resend cooldown, attempt limiting).
+- **Automatic Slot Allocation:** Fair, concurrency-safe allocation to the earliest open verification schedule with remaining capacity (prevents duplicate active bookings and overbooking using PostgreSQL row locks).
+- **Confirmation Slip & A4 Print Layout:** Dedicated booking pass showing reference code, date, time (IST), venue, building, and assigned faculty—formatted for clean A4 printing.
+- **Interactive Document Checklist:** Dynamic checklist with renewal/counselling filters and visual readiness progress bar.
+- **In-App & Email Notifications:** Booking confirmations plus automated 24-hour and 1-hour verification reminders delivered by a background notification worker.
 
-### Admin Portal
-- Admin authentication using JWT and HTTP-only cookies.
-- Dedicated dashboard with management sections.
-- Add and view verification venues.
-- Add and view faculty members.
-- Edit faculty information.
+### Admin Dashboard
+- **Oxford Navy & Gold Workspace:** Responsive, accessible interface with collapsible mobile navigation drawer, keyboard focus indicators, and live Recharts analytics (slot utilization & schedule status).
+- **Student Management & CSV Import:** Register individual students or bulk-import up to 10,000 student records via CSV with validation and duplicate reporting.
+- **Venue & Faculty Management:** Create and edit verification halls/rooms (with capacity protection against existing bookings) and faculty reviewers.
+- **Schedule Management:** Create, edit, open, and close verification schedules with automatic venue/faculty overlap detection.
+- **Bookings Directory:** Live search, status filters, summary stats, and slide-over booking details drawer.
 
-### Booking System
-- Automatic slot allocation.
-- Booking records linked to students and schedules.
-- Prevention of duplicate active bookings.
-- Capacity-aware scheduling design.
+### Email Delivery, Security & Uptime
+- **Multi-Provider Email Delivery:** Uses **Brevo Transactional Email API** over HTTPS (Render free-tier compatible, delivers to any registered student email), with automatic fallback to **Resend** and **Gmail SMTP (Nodemailer)**.
+- **Security Hardening:** Role-scoped HS256 JWTs (`admin` vs. `student`) in `HttpOnly` `SameSite=Lax` cookies, per-IP rate limiting on auth & booking endpoints, HTTP security headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, HSTS, `Cache-Control: no-store`), `100kb` JSON body limit, and PII-stripped public/student responses.
+- **Keep-Alive Workflow:** Scheduled GitHub Actions workflow (`.github/workflows/keep-alive.yml`) pings `/api/health` every 14 minutes to keep the Render free-tier web service responsive without waking PostgreSQL unnecessarily.
 
-*Some features are still under development and require further testing before production use.*
+---
 
 ## Technology Stack
 
-| Component | Technology |
+| Layer | Technology |
 |---|---|
-| Frontend | React, TypeScript, Vite |
-| Backend | Node.js, Express.js |
-| Database | PostgreSQL |
-| ORM | Prisma |
-| Authentication | JSON Web Tokens, HTTP-only cookies |
-| Password Hashing | bcryptjs |
-| Version Control | Git and GitHub |
+| Frontend | React 19, TypeScript, Vite, React Router, Recharts |
+| Backend | Node.js, Express 5, Prisma ORM, Multer, `csv-parse` |
+| Database | PostgreSQL (Neon) |
+| Authentication | Role-scoped JWT (`HS256`), HTTP-only cookies, `bcryptjs`, HMAC-SHA256 OTP hashing |
+| Email Delivery | Brevo HTTP API (primary), Resend API, Nodemailer (Gmail SMTP) |
+| Hosting & Automation | Render Web Service, GitHub Actions |
+
+---
 
 ## Project Structure
 
 ```text
 scholarship-slot-system/
+├── .github/
+│   └── workflows/
+│       └── keep-alive.yml        # Periodic health-check pinger for Render
 ├── client/
+│   ├── public/
+│   │   └── favicon.svg           # Custom Oxford Navy & Gold webpage icon
+│   ├── index.html
 │   └── src/
-│       ├── admin/
-│       │   ├── AdminDashboard.tsx
-│       │   ├── AdminFaculty.tsx
-│       │   ├── AdminLayout.tsx
-│       │   ├── AdminLogin.tsx
-│       │   └── AdminVenues.tsx
+│       ├── admin/                # Admin layout, login, analytics, venues, faculty, students, schedules, bookings
+│       ├── student/              # Student OTP login, route guard, dashboard, checklist, notifications
 │       ├── App.tsx
 │       ├── App.css
-│       └── index.css
+│       └── index.css             # Oxford Navy & Gold design tokens & accessibility styles
 ├── server/
+│   ├── lib/
+│   │   ├── email.js              # Multi-provider email service (Brevo -> Resend -> Gmail)
+│   │   ├── notificationService.js
+│   │   └── prisma.js
 │   ├── middleware/
-│   ├── routes/
-│   │   └── adminFaculty.js
+│   │   ├── rateLimit.js          # Fixed-window IP rate limiter
+│   │   ├── requireAdmin.js       # Admin role-scoped JWT middleware
+│   │   ├── requireStudent.js     # Student role-scoped JWT middleware
+│   │   └── securityHeaders.js    # Security headers & no-store API caching
 │   ├── prisma/
+│   │   ├── migrations/
 │   │   └── schema.prisma
+│   ├── routes/                   # Admin & student auth, venues, faculty, students, schedules, bookings, overview, notifications
+│   ├── workers/
+│   │   └── notificationWorker.js # Background email reminder processor
+│   ├── .env.example
 │   └── index.js
-├── .gitignore
 └── README.md
 ```
 
-This is a simplified overview of the main project files.
+---
 
-## Getting Started
+## Getting Started (Local Development)
 
 ### Prerequisites
-
-Make sure you have installed:
-
-- [Node.js](https://nodejs.org/)
-- [PostgreSQL](https://www.postgresql.org/)
+- [Node.js](https://nodejs.org/) (v20+ recommended)
+- [PostgreSQL](https://www.postgresql.org/) (local or Neon)
 - [Git](https://git-scm.com/)
 
 ### 1. Clone the repository
@@ -93,47 +105,28 @@ git clone https://github.com/priyanshusrivastava049-afk/scholarship-slot-system.
 cd scholarship-slot-system
 ```
 
-### 2. Set up the backend
+### 2. Configure and start the backend
 
 ```bash
 cd server
 npm install
 ```
 
-Create a `.env` file inside the `server` directory. Configure the database connection and any other environment variables required by the backend.
+Copy `server/.env.example` to `server/.env` and fill in your credentials (`DATABASE_URL`, `JWT_SECRET`, `OTP_HASH_SECRET`, `ADMIN_SETUP_KEY`, and your email provider keys—`BREVO_API_KEY` + `BREVO_SENDER_EMAIL` recommended).
 
-Example database URL:
-
-```env
-DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/scholarship_slot_db"
-```
-
-Replace `USER` and `PASSWORD` with your local PostgreSQL credentials.
-
-### 3. Set up the database
-
-Create the PostgreSQL database configured in your connection string.
-
-Apply the existing Prisma migrations:
+Apply Prisma migrations and start the dev server:
 
 ```bash
 npx prisma migrate deploy
 npx prisma generate
-```
-
-Start the backend:
-
-```bash
 npm run dev
 ```
 
-The backend runs at:
+The backend runs at `http://localhost:5000`.
 
-`http://localhost:5000`
+### 3. Start the frontend
 
-### 4. Set up the frontend
-
-Open a second terminal from the project root:
+In a second terminal:
 
 ```bash
 cd client
@@ -141,79 +134,43 @@ npm install
 npm run dev
 ```
 
-The frontend is expected to run at:
+The frontend runs at `http://localhost:5173`.
 
-`http://localhost:5173`
+### 4. Production Build (Unified Server + Static Frontend)
 
-### 5. Verify the backend
+From `server/`:
 
-Check the backend health endpoint:
-
-```text
-GET http://localhost:5000/api/health
+```bash
+npm run build
+npm start
 ```
 
-Check the database connection:
+This generates the Prisma client, builds `client/dist`, and serves both the API (`/api/*`) and React SPA from Express on `PORT`.
 
-```text
-GET http://localhost:5000/api/db-check
-```
+---
 
-These endpoints help verify that the server and database are accessible.
+## Completed Milestones
 
-**Important:** The exact environment variables, frontend API configuration, and admin account setup procedure must match the current source code. Configure these before attempting a fresh installation.
+- [x] React + TypeScript + Express + PostgreSQL (Prisma) full-stack setup
+- [x] Admin authentication (JWT + HTTP-only cookies) and initial admin setup endpoint
+- [x] Venue, faculty, student (single + bulk CSV), schedule, and booking management
+- [x] Concurrency-safe automatic slot allocation with PostgreSQL row locking
+- [x] Student OTP email authentication with Brevo / Resend / Gmail multi-provider delivery
+- [x] Automated booking confirmation and 24-hour / 1-hour reminder notifications
+- [x] Oxford Navy & Gold accessible UI across Admin & Student portals + A4 printable slips
+- [x] Security hardening (JWT role isolation, rate limiting, security headers, dependency patches)
+- [x] Production deployment on Render + GitHub Actions keep-alive workflow
 
-## Development Roadmap
+---
 
-- [x] React and Express application setup
-- [x] PostgreSQL integration with Prisma
-- [x] Student booking lookup and booking slip
-- [x] Admin authentication foundation
-- [x] Venue management interface and API
-- [x] Faculty listing and creation
-- [x] Faculty editing
-- [ ] Complete schedule management
-- [ ] Strengthen concurrent booking and capacity guarantees
-- [ ] Complete admin booking management
-- [ ] Add notifications for upcoming appointments and schedule changes
-- [ ] Add comprehensive automated tests
-- [ ] Deploy the application
+## Security & Data Privacy
 
-## Design Principles
+- Never commit `.env` files, database URLs, JWT/OTP secrets, or email API keys.
+- Rotate any credentials immediately if accidentally exposed.
+- Keep `NODE_ENV=production` enabled on Render so cookies enforce `Secure` and HSTS headers are active.
 
-**Fair allocation:** Assign students automatically to available verification slots.
-
-**Reliability:** Prevent duplicate active bookings and overbooking.
-
-**Maintainability:** Keep the frontend, backend, and database responsibilities organized.
-
-**Usability:** Provide clear booking details to students and straightforward management tools to administrators.
-
-**Security:** Restrict administrative operations to authenticated and authorized users.
-
-## Security and Data Privacy
-
-This project is under active development and may use sample student and faculty records.
-
-- Never commit `.env` files, database credentials, JWT secrets, or setup keys.
-- Use authorized data only.
-- Validate all user inputs and protect administrative routes.
-- Test simultaneous booking requests and capacity limits before deployment.
-- Configure HTTPS, secure cookies, database backups, and appropriate access controls for production.
-
-## Future Enhancements
-
-- Automated email or other notifications.
-- Booking-window closure alerts.
-- Notifications when verification schedules change.
-- Improved administrative reporting.
-- Automated concurrency and integration testing.
-- Production deployment and monitoring.
-
-## Contributing
-
-Suggestions, bug reports, and improvement ideas are welcome. The project is being developed incrementally, with a focus on reliability, usability, and maintainable code.
+---
 
 ## License
 
-No license has been selected yet. Until a license is added, assume that the project is not licensed for unrestricted reuse or redistribution.
+No license has been selected yet. Until a license is added, assume all rights are reserved.
