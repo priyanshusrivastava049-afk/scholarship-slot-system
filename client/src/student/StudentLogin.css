@@ -84,6 +84,28 @@
   color: #304438;
 }
 
+.student-login-card button[type="button"]:hover:not(:disabled) {
+  background: #dce2d9;
+}
+
+.login-otp-meta {
+  margin: 0 0 18px;
+  color: #4b5750;
+  font-size: 14px;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.login-secondary-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.login-secondary-actions button {
+  margin-top: 0;
+}
+
 .login-error {
   margin-top: 16px;
   color: #b42318;

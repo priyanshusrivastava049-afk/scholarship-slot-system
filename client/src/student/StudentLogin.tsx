@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import "./StudentLogin.css";
 import API_URL from "../config";
@@ -13,10 +13,51 @@ export default function StudentLogin() {
   const [otp, setOtp] = useState("");
 
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-    async function handleRequestOtp(event: FormEvent) {
+  useEffect(() => {
+    if (resendCooldown <= 0) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [resendCooldown]);
+
+  async function requestOtpFor(
+    normalizedAdmissionNo: string,
+    normalizedEmail: string
+  ) {
+    const response = await fetch(`${API_URL}/api/student-auth/request-otp`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      credentials: "include",
+      body: JSON.stringify({
+        admissionNo: normalizedAdmissionNo,
+        email: normalizedEmail,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Could not send OTP.");
+    }
+
+    return data;
+  }
+
+  async function handleRequestOtp(event: FormEvent) {
     event.preventDefault();
 
     setError("");
@@ -40,29 +81,20 @@ export default function StudentLogin() {
     try {
       setLoading(true);
 
-      const response = await fetch(
-        `${API_URL}/api/student-auth/request-otp`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            admissionNo: normalizedAdmissionNo,
-            email: normalizedEmail,
-          }),
-        }
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Could not send OTP.");
-      }
+      const data = await requestOtpFor(normalizedAdmissionNo, normalizedEmail);
 
       setAdmissionNo(normalizedAdmissionNo);
       setEmail(normalizedEmail);
-      setMessage(data.message || "If your details match our records, an OTP will be sent.");
+      setOtp("");
+      setResendCooldown(
+        typeof data.retryAfterSeconds === "number"
+          ? data.retryAfterSeconds
+          : 60
+      );
+      setMessage(
+        data.message ||
+          "Verification code sent successfully to your registered email."
+      );
       setStage("otp");
     } catch (err) {
       setError(
@@ -73,7 +105,38 @@ export default function StudentLogin() {
     }
   }
 
-    async function handleVerifyOtp(event: FormEvent) {
+  async function handleResendOtp() {
+    if (resendCooldown > 0 || loading || resending) {
+      return;
+    }
+
+    setError("");
+    setMessage("");
+
+    try {
+      setResending(true);
+
+      const data = await requestOtpFor(admissionNo, email);
+
+      setOtp("");
+      setResendCooldown(
+        typeof data.retryAfterSeconds === "number"
+          ? data.retryAfterSeconds
+          : 60
+      );
+      setMessage(
+        data.message || "A new verification code has been sent to your email."
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not resend OTP."
+      );
+    } finally {
+      setResending(false);
+    }
+  }
+
+  async function handleVerifyOtp(event: FormEvent) {
     event.preventDefault();
 
     setError("");
@@ -87,21 +150,18 @@ export default function StudentLogin() {
     try {
       setLoading(true);
 
-      const response = await fetch(
-       `${API_URL}/api/student-auth/verify-otp`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          credentials: "include",
-          body: JSON.stringify({
-            admissionNo,
-            email,
-            otp: otp.trim(),
-          }),
-        }
-      );
+      const response = await fetch(`${API_URL}/api/student-auth/verify-otp`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          admissionNo,
+          email,
+          otp: otp.trim(),
+        }),
+      });
 
       const data = await response.json();
 
@@ -122,84 +182,105 @@ export default function StudentLogin() {
   }
 
   return (
-  <div className="student-login-page">
-    <div className="student-login-card">
-      <h1>Scholarship Slot System</h1>
-      <p>Student Portal Login</p>
+    <div className="student-login-page">
+      <div className="student-login-card">
+        <h1>Scholarship Slot System</h1>
+        <p>Student Portal Login</p>
 
-            {stage === "details" && (
-        <form onSubmit={handleRequestOtp}>
-          <div className="login-field">
-            <label htmlFor="admissionNo">Admission Number</label>
-            <input
-              id="admissionNo"
-              type="text"
-              value={admissionNo}
-              onChange={(e) =>
-                setAdmissionNo(e.target.value.toUpperCase())
-              }
-              placeholder="2026B12345678"
-              required
-            />
-          </div>
+        {stage === "details" && (
+          <form onSubmit={handleRequestOtp}>
+            <div className="login-field">
+              <label htmlFor="admissionNo">Admission Number</label>
+              <input
+                id="admissionNo"
+                type="text"
+                value={admissionNo}
+                onChange={(e) =>
+                  setAdmissionNo(e.target.value.toUpperCase())
+                }
+                placeholder="2026B12345678"
+                required
+              />
+            </div>
 
-          <div className="login-field">
-            <label htmlFor="email">Registered Email</label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Enter your registered email"
-              required
-            />
-          </div>
+            <div className="login-field">
+              <label htmlFor="email">Registered Email</label>
+              <input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Enter your registered email"
+                required
+              />
+            </div>
 
-          <button type="submit" disabled={loading}>
-            {loading ? "Please wait..." : "Send OTP"}
-          </button>
-        </form>
-      )}
+            <button type="submit" disabled={loading}>
+              {loading ? "Sending OTP..." : "Send OTP"}
+            </button>
+          </form>
+        )}
 
-      {stage === "otp" && (
-        <form onSubmit={handleVerifyOtp}>
-          <div className="login-field">
-            <label htmlFor="otp">Enter 6-Digit OTP</label>
-            <input
-              id="otp"
-              type="text"
-              inputMode="numeric"
-              maxLength={6}
-              value={otp}
-              onChange={(e) =>
-                setOtp(e.target.value.replace(/\D/g, ""))
-              }
-              placeholder="Enter OTP received by email"
-              required
-            />
-          </div>
+        {stage === "otp" && (
+          <form onSubmit={handleVerifyOtp}>
+            <p className="login-otp-meta">
+              Verification code sent to <strong>{email}</strong> ({admissionNo})
+            </p>
 
-          <button type="submit" disabled={loading}>
-            {loading ? "Verifying..." : "Verify OTP"}
-          </button>
+            <div className="login-field">
+              <label htmlFor="otp">Enter 6-Digit OTP</label>
+              <input
+                id="otp"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={otp}
+                onChange={(e) =>
+                  setOtp(e.target.value.replace(/\D/g, ""))
+                }
+                placeholder="Enter OTP received by email"
+                required
+              />
+            </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setStage("details");
-              setOtp("");
-              setError("");
-              setMessage("");
-            }}
-          >
-            Back
-          </button>
-        </form>
-      )}
+            <button type="submit" disabled={loading || resending}>
+              {loading ? "Verifying..." : "Verify OTP"}
+            </button>
 
-      {error && <p className="login-error">{error}</p>}
-      {message && <p className="login-message">{message}</p>}
+            <div className="login-secondary-actions">
+              <button
+                type="button"
+                onClick={handleResendOtp}
+                disabled={loading || resending || resendCooldown > 0}
+              >
+                {resending
+                  ? "Resending..."
+                  : resendCooldown > 0
+                    ? `Resend OTP in ${resendCooldown}s`
+                    : "Resend OTP"}
+              </button>
+
+              <button
+                type="button"
+                disabled={loading || resending}
+                onClick={() => {
+                  setStage("details");
+                  setOtp("");
+                  setResendCooldown(0);
+                  setError("");
+                  setMessage("");
+                }}
+              >
+                Change details
+              </button>
+            </div>
+          </form>
+        )}
+
+        {error && <p className="login-error">{error}</p>}
+        {message && <p className="login-message">{message}</p>}
+      </div>
     </div>
-  </div>
-);
+  );
 }

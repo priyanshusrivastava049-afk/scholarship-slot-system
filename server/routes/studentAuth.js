@@ -47,33 +47,47 @@ router.post("/request-otp", async (req, res) => {
 
     const student = await prisma.student.findFirst({
       where: {
-        admissionNo: normalizedAdmissionNo,
-        email: normalizedEmail,
+        admissionNo: {
+          equals: normalizedAdmissionNo,
+          mode: "insensitive",
+        },
+        email: {
+          equals: normalizedEmail,
+          mode: "insensitive",
+        },
       },
     });
 
-
-   if (!student) {
-  return res.status(404).json({
-    success: false,
-    message:
-      "No student account found with these admission details. Please check your admission number and registered email, or contact the scholarship office.",
-  });
-}
+    if (!student) {
+      return res.status(404).json({
+        success: false,
+        message:
+          "No student account found with these admission details. Please check your admission number and registered email, or contact the scholarship office.",
+      });
+    }
 
     const existingOtp = await prisma.studentOtp.findUnique({
       where: { studentId: student.id },
     });
 
     // Prevent repeated OTP requests within 60 seconds.
-    if (
-      existingOtp &&
-      Date.now() - existingOtp.createdAt.getTime() < 60 * 1000
-    ) {
-      return res.status(200).json({
-        success: true,
-       message: "A verification code was recently sent. Please wait 60 seconds before requesting another one.",
-      });
+    if (existingOtp) {
+      const elapsedMs = Date.now() - existingOtp.createdAt.getTime();
+      const cooldownMs = 60 * 1000;
+
+      if (elapsedMs < cooldownMs) {
+        const retryAfterSeconds = Math.max(
+          1,
+          Math.ceil((cooldownMs - elapsedMs) / 1000)
+        );
+
+        return res.status(200).json({
+          success: true,
+          cooldown: true,
+          retryAfterSeconds,
+          message: `A verification code was recently sent. Please wait ${retryAfterSeconds} seconds before requesting another one.`,
+        });
+      }
     }
 
     const otp = crypto.randomInt(100000, 1000000).toString();
@@ -97,7 +111,11 @@ router.post("/request-otp", async (req, res) => {
     });
 
     try {
-      await sendOtpEmail(student.email, otp);
+      await sendOtpEmail(
+        student.email.trim().toLowerCase(),
+        otp,
+        student.fullName
+      );
     } catch (emailError) {
       await prisma.studentOtp.deleteMany({
         where: { studentId: student.id },
@@ -111,10 +129,13 @@ router.post("/request-otp", async (req, res) => {
       });
     }
 
-   return res.status(200).json({
-  success: true,
-  message: "Verification code sent successfully to your registered email. Please check your inbox.",
-});
+    return res.status(200).json({
+      success: true,
+      cooldown: false,
+      retryAfterSeconds: 60,
+      message:
+        "Verification code sent successfully to your registered email. Please check your inbox.",
+    });
   } catch (error) {
     console.error("Student OTP request error:", error);
 
@@ -139,13 +160,14 @@ router.post("/verify-otp", async (req, res) => {
         ? email.trim().toLowerCase()
         : "";
 
+    const normalizedOtp = typeof otp === "string" ? otp.trim() : "";
+
     const admissionPattern = /^\d{4}[BM]\d{8}$/;
 
     if (
       !admissionPattern.test(normalizedAdmissionNo) ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) ||
-      typeof otp !== "string" ||
-      !/^\d{6}$/.test(otp)
+      !/^\d{6}$/.test(normalizedOtp)
     ) {
       return res.status(400).json({
         success: false,
@@ -153,42 +175,52 @@ router.post("/verify-otp", async (req, res) => {
       });
     }
 
+    if (!process.env.OTP_HASH_SECRET) {
+      throw new Error("OTP_HASH_SECRET is not configured.");
+    }
+
     const student = await prisma.student.findFirst({
       where: {
-        admissionNo: normalizedAdmissionNo,
-        email: normalizedEmail,
+        admissionNo: {
+          equals: normalizedAdmissionNo,
+          mode: "insensitive",
+        },
+        email: {
+          equals: normalizedEmail,
+          mode: "insensitive",
+        },
       },
     });
 
-  if (!student) {
-  return res.status(401).json({
-    success: false,
-    message:
-      "Student account not found. Please check your admission number and registered email.",
-  });
-}
+    if (!student) {
+      return res.status(401).json({
+        success: false,
+        message:
+          "Student account not found. Please check your admission number and registered email.",
+      });
+    }
 
     const otpRecord = await prisma.studentOtp.findUnique({
       where: { studentId: student.id },
     });
 
     if (!otpRecord) {
-  return res.status(401).json({
-    success: false,
-    message: "No active verification code found. Please request a new OTP.",
-  });
-}
+      return res.status(401).json({
+        success: false,
+        message: "No active verification code found. Please request a new OTP.",
+      });
+    }
 
-if (otpRecord.expiresAt <= new Date()) {
-  await prisma.studentOtp.deleteMany({
-    where: { studentId: student.id },
-  });
+    if (otpRecord.expiresAt <= new Date()) {
+      await prisma.studentOtp.deleteMany({
+        where: { studentId: student.id },
+      });
 
-  return res.status(401).json({
-    success: false,
-    message: "Your verification code has expired. Please request a new OTP.",
-  });
-}
+      return res.status(401).json({
+        success: false,
+        message: "Your verification code has expired. Please request a new OTP.",
+      });
+    }
 
     if (otpRecord.attempts >= 5) {
       await prisma.studentOtp.deleteMany({
@@ -201,7 +233,7 @@ if (otpRecord.expiresAt <= new Date()) {
       });
     }
 
-    const providedHash = hashOtp(otp);
+    const providedHash = hashOtp(normalizedOtp);
     const storedHash = Buffer.from(otpRecord.otpHash, "hex");
     const providedBuffer = Buffer.from(providedHash, "hex");
 
@@ -221,11 +253,21 @@ if (otpRecord.expiresAt <= new Date()) {
         await prisma.studentOtp.deleteMany({
           where: { studentId: student.id },
         });
+
+        return res.status(429).json({
+          success: false,
+          message:
+            "You have reached the maximum number of attempts. Please request a new OTP to log in.",
+        });
       }
+
+      const remainingAttempts = 5 - updatedOtp.attempts;
 
       return res.status(401).json({
         success: false,
-       message: "You have reached the maximum number of attempts. Please request a new OTP to log in.",
+        message: `Invalid verification code. ${remainingAttempts} ${
+          remainingAttempts === 1 ? "attempt" : "attempts"
+        } remaining.`,
       });
     }
 
