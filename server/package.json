@@ -4,10 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-  "dev": "nodemon index.js",
-  "start": "node index.js",
-  "build": "npm --prefix ../client ci && npm --prefix ../client run build"
-},
+    "dev": "nodemon index.js",
+    "start": "node index.js",
+    "build": "npx prisma generate && npm --prefix ../client ci && npm --prefix ../client run build"
+  },
   "keywords": [],
   "author": "",
   "license": "ISC",

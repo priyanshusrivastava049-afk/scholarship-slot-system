@@ -4,9 +4,8 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
 }
 
 model Student {
@@ -49,7 +48,6 @@ model Venue {
   createdAt DateTime @default(now())
 
   slots     Slot[]
-  dailySchedules DailySchedule[]
 }
 
 model Faculty {
@@ -59,14 +57,13 @@ model Faculty {
   createdAt DateTime @default(now())
 
   slots     Slot[]
-  dailySchedules DailySchedule[]
 }
 
-model DailySchedule {
+model Slot {
   id        Int      @id @default(autoincrement())
-  date      DateTime @db.Date
   startAt   DateTime
   endAt     DateTime
+  capacity  Int
   isOpen    Boolean  @default(true)
   createdAt DateTime @default(now())
 
@@ -75,32 +72,8 @@ model DailySchedule {
 
   venue     Venue    @relation(fields: [venueId], references: [id], onDelete: Restrict)
   faculty   Faculty  @relation(fields: [facultyId], references: [id], onDelete: Restrict)
-  slots     Slot[]
+  bookings  Booking[]
 
-  @@index([date, isOpen])
-  @@index([venueId, startAt, endAt])
-  @@index([facultyId, startAt, endAt])
-}
-
-model Slot {
-  id              Int      @id @default(autoincrement())
-  startAt         DateTime
-  endAt           DateTime
-  capacity        Int
-  isOpen          Boolean  @default(true)
-  createdAt       DateTime @default(now())
-
-  venueId         Int
-  facultyId       Int
-  serialNumber    Int?
-  dailyScheduleId Int?
-
-  venue           Venue         @relation(fields: [venueId], references: [id], onDelete: Restrict)
-  faculty         Faculty       @relation(fields: [facultyId], references: [id], onDelete: Restrict)
-  dailySchedule   DailySchedule? @relation(fields: [dailyScheduleId], references: [id], onDelete: Restrict)
-  bookings        Booking[]
-
-  @@unique([dailyScheduleId, serialNumber])
   @@index([startAt, isOpen])
   @@index([venueId, startAt, endAt])
   @@index([facultyId, startAt, endAt])
