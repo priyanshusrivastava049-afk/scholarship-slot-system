@@ -15,6 +15,16 @@ router.get("/", requireStudent, async (req, res) => {
       lte: new Date(),
     },
   },
+  select: {
+    id: true,
+    type: true,
+    title: true,
+    message: true,
+    scheduledAt: true,
+    readAt: true,
+    createdAt: true,
+    bookingId: true,
+  },
   orderBy: {
     scheduledAt: "desc",
   },

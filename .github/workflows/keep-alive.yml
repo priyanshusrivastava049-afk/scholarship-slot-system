@@ -1,0 +1,22 @@
+name: Keep Render Service Awake
+
+on:
+  schedule:
+    # Ping every 14 minutes to stay under Render's 15-minute idle spin-down.
+    - cron: "*/14 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping backend health endpoint
+        env:
+          TARGET_URL: ${{ vars.KEEP_ALIVE_URL || 'https://scholarship-slot-system-backend.onrender.com/api/health' }}
+        run: |
+          echo "Pinging $TARGET_URL ..."
+          curl -fsS --retry 2 --retry-delay 5 --max-time 30 "$TARGET_URL"
+          echo ""
+          echo "Health check succeeded."

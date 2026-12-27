@@ -20,9 +20,14 @@ import { requireStudent } from "./middleware/requireStudent.js";
 import { createBookingNotifications } from "./lib/notificationService.js";
 import { startNotificationWorker } from "./workers/notificationWorker.js";
 import studentNotificationRoutes from "./routes/studentNotifications.js";
+import { securityHeaders } from "./middleware/securityHeaders.js";
+import { createRateLimiter } from "./middleware/rateLimit.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+
+app.disable("x-powered-by");
+app.set("trust proxy", 1);
 
 function generateBookingCode() {
   const year = new Date().getFullYear();
@@ -40,20 +45,38 @@ const allowedOrigins = [
   process.env.CLIENT_URL,
 ].filter(Boolean);
 
+app.use(securityHeaders);
+
 app.use(cors({
   origin: allowedOrigins,
   credentials: true,
 }));
 
-// Allow the server to read JSON request bodies.
-app.use(express.json());
+// Limit JSON request body size to protect against oversized payload DoS.
+app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());
 
-// Our first API endpoint.
+const apiRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 200,
+  message: "Too many requests. Please slow down and try again shortly.",
+  skip: (req) => req.path === "/health",
+});
+
+const bookingRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  message: "Too many booking attempts. Please wait a few minutes and try again.",
+});
+
+app.use("/api", apiRateLimiter);
+
+// Lightweight health endpoint for uptime monitors / keep-alive pings (no DB query).
 app.get("/api/health", (req, res) => {
   res.json({
     success: true,
-    message: "Scholarship Slot System API is running!"
+    message: "Scholarship Slot System API is running!",
+    timestamp: new Date().toISOString(),
   });
 });
   
@@ -220,13 +243,25 @@ app.get("/api/students/:id",requireAdmin, async (req, res) => {
 });
 
 
- // GET all slots with venue and faculty details
+ // GET all slots with venue and faculty details (excluding private faculty emails)
 app.get("/api/slots", async (req, res) => {
   try {
     const slots = await prisma.slot.findMany({
       include: {
-        venue: true,
-        faculty: true
+        venue: {
+          select: {
+            id: true,
+            name: true,
+            building: true,
+            capacity: true,
+          },
+        },
+        faculty: {
+          select: {
+            id: true,
+            fullName: true,
+          },
+        },
       },
       orderBy: {
         startAt: "asc"
@@ -249,7 +284,7 @@ app.get("/api/slots", async (req, res) => {
 });
 
 
- // GET one slot by ID
+ // GET one slot by ID (excluding private faculty emails)
 app.get("/api/slots/:id", async (req, res) => {
   try {
     const id = Number(req.params.id);
@@ -264,8 +299,20 @@ app.get("/api/slots/:id", async (req, res) => {
     const slot = await prisma.slot.findUnique({
       where: { id },
       include: {
-        venue: true,
-        faculty: true
+        venue: {
+          select: {
+            id: true,
+            name: true,
+            building: true,
+            capacity: true,
+          },
+        },
+        faculty: {
+          select: {
+            id: true,
+            fullName: true,
+          },
+        },
       }
     });
 
@@ -291,7 +338,7 @@ app.get("/api/slots/:id", async (req, res) => {
 });
 
 
-app.post("/api/bookings", requireStudent, async (req, res) => {
+app.post("/api/bookings", bookingRateLimiter, requireStudent, async (req, res) => {
   const studentId = req.student.id;
 
   for (let attempt = 1; attempt <= 3; attempt++) {
@@ -387,8 +434,19 @@ app.post("/api/bookings", requireStudent, async (req, res) => {
               },
               slot: {
                 include: {
-                  venue: true,
-                  faculty: true
+                  venue: {
+                    select: {
+                      id: true,
+                      name: true,
+                      building: true,
+                    },
+                  },
+                  faculty: {
+                    select: {
+                      id: true,
+                      fullName: true,
+                    },
+                  },
                 }
               }
             }
@@ -468,8 +526,19 @@ app.get("/api/bookings/me", requireStudent, async (req, res) => {
         },
         slot: {
           include: {
-            venue: true,
-            faculty: true
+            venue: {
+              select: {
+                id: true,
+                name: true,
+                building: true,
+              },
+            },
+            faculty: {
+              select: {
+                id: true,
+                fullName: true,
+              },
+            },
           }
         }
       },

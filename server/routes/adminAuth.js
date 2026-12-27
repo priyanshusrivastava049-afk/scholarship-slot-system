@@ -5,8 +5,21 @@ import jwt from "jsonwebtoken";
 import crypto from "node:crypto";
 import prisma from "../lib/prisma.js";
 import { requireAdmin } from "../middleware/requireAdmin.js";
+import { createRateLimiter } from "../middleware/rateLimit.js";
 
 const router = express.Router();
+
+const adminSetupLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  message: "Too many setup attempts. Please try again later.",
+});
+
+const adminLoginLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: "Too many login attempts. Please wait 15 minutes and try again.",
+});
 
 function safeSecretEquals(provided, expected) {
   if (typeof provided !== "string" || typeof expected !== "string") {
@@ -24,7 +37,7 @@ function safeSecretEquals(provided, expected) {
 
 // Create the first admin account.
 // This endpoint is available only while no admin account exists.
-router.post("/setup", async (req, res) => {
+router.post("/setup", adminSetupLimiter, async (req, res) => {
   try {
     const setupKey = req.get("x-admin-setup-key");
     const expectedKey = process.env.ADMIN_SETUP_KEY;
@@ -105,7 +118,7 @@ router.post("/setup", async (req, res) => {
 });
 
 // Admin login.
-router.post("/login", async (req, res) => {
+router.post("/login", adminLoginLimiter, async (req, res) => {
   try {
     const { email, password } = req.body;
 
@@ -146,9 +159,10 @@ router.post("/login", async (req, res) => {
       });
     }
 
-    const token = jwt.sign({}, jwtSecret, {
+    const token = jwt.sign({ role: "admin" }, jwtSecret, {
       subject: String(admin.id),
       expiresIn: "2h",
+      algorithm: "HS256",
     });
 
     res.cookie("adminToken", token, {

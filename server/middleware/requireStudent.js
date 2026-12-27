@@ -18,16 +18,21 @@ export async function requireStudent(req, res, next) {
       throw new Error("JWT_SECRET is not configured.");
     }
 
-    const payload = jwt.verify(token, jwtSecret);
+    const payload = jwt.verify(token, jwtSecret, { algorithms: ["HS256"] });
 
-    const studentId = Number(payload.sub);
-
-    if (!Number.isInteger(studentId) || studentId <= 0) {
+    if (
+      typeof payload === "string" ||
+      payload.role !== "student" ||
+      typeof payload.sub !== "string" ||
+      !/^[1-9]\d*$/.test(payload.sub)
+    ) {
       return res.status(401).json({
         success: false,
         message: "Invalid authentication token.",
       });
     }
+
+    const studentId = Number(payload.sub);
 
     const student = await prisma.student.findUnique({
       where: { id: studentId },

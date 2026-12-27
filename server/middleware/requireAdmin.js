@@ -23,10 +23,11 @@ export async function requireAdmin(req, res, next) {
       });
     }
 
-    const payload = jwt.verify(token, secret);
+    const payload = jwt.verify(token, secret, { algorithms: ["HS256"] });
 
     if (
       typeof payload === "string" ||
+      payload.role !== "admin" ||
       typeof payload.sub !== "string" ||
       !/^[1-9]\d*$/.test(payload.sub)
     ) {

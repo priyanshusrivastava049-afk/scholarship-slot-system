@@ -4,8 +4,21 @@ import jwt from "jsonwebtoken";
 import prisma from "../lib/prisma.js";
 import { sendOtpEmail } from "../lib/email.js";
 import { requireStudent } from "../middleware/requireStudent.js";
+import { createRateLimiter } from "../middleware/rateLimit.js";
 
 const router = express.Router();
+
+const otpRequestLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: "Too many OTP requests. Please wait a few minutes and try again.",
+});
+
+const otpVerifyLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  message: "Too many verification attempts. Please wait a few minutes and try again.",
+});
 
 function hashOtp(otp) {
   return crypto
@@ -13,7 +26,7 @@ function hashOtp(otp) {
     .update(otp)
     .digest("hex");
 }
-router.post("/request-otp", async (req, res) => {
+router.post("/request-otp", otpRequestLimiter, async (req, res) => {
   try {
     const { admissionNo, email } = req.body;
 
@@ -146,7 +159,7 @@ router.post("/request-otp", async (req, res) => {
   }
 });
 
-router.post("/verify-otp", async (req, res) => {
+router.post("/verify-otp", otpVerifyLimiter, async (req, res) => {
   try {
     const { admissionNo, email, otp } = req.body;
 
@@ -294,11 +307,12 @@ router.post("/verify-otp", async (req, res) => {
     }
 
     const token = jwt.sign(
-      {},
+      { role: "student" },
       jwtSecret,
       {
         subject: String(student.id),
         expiresIn: "2h",
+        algorithm: "HS256",
       }
     );
 
